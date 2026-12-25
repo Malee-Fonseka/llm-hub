@@ -1,0 +1,90 @@
+/* Model output as formatted text (components/markdown.tsx). */
+.markdown {
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+}
+.markdown > * + *,
+.markdown li > * + *,
+.markdown blockquote > * + * {
+  margin-top: 0.75rem;
+}
+.markdown :is(h1, h2, h3, h4, h5, h6) {
+  font-weight: 600;
+  line-height: 1.35;
+}
+.markdown > :is(h1, h2, h3, h4, h5, h6):not(:first-child) {
+  margin-top: 1.25rem;
+}
+.markdown h1 {
+  font-size: 1.35rem;
+}
+.markdown h2 {
+  font-size: 1.2rem;
+}
+.markdown h3 {
+  font-size: 1.05rem;
+}
+.markdown :is(ul, ol) {
+  padding-left: 1.5rem;
+}
+.markdown ul {
+  list-style: disc;
+}
+.markdown ol {
+  list-style: decimal;
+}
+.markdown .contains-task-list {
+  list-style: none;
+  padding-left: 0.25rem;
+}
+.markdown li + li {
+  margin-top: 0.25rem;
+}
+.markdown a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.markdown blockquote {
+  border-left: 3px solid var(--border);
+  padding-left: 1rem;
+  color: var(--muted-foreground);
+}
+.markdown hr {
+  border-color: var(--border);
+}
+.markdown :is(th, td) {
+  border: 1px solid var(--border);
+  padding: 0.375rem 0.75rem;
+  text-align: left;
+}
+.markdown th {
+  background: var(--muted);
+  font-weight: 600;
+}
+.markdown code {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.875em;
+}
+.markdown :not(pre) > code {
+  background: var(--muted);
+  border-radius: 0.25rem;
+  padding: 0.125rem 0.375rem;
+}
+
+/* Every colour has a contrast of at least 4.5:1 on the block's background. */
+.markdown .hljs-comment,
+.markdown .hljs-quote {
+  color: #59636e;
+}
+.markdown :is(.hljs-keyword, .hljs-type, .hljs-deletion, .hljs-meta .hljs-keyword) {
+  color: #b3202c;
+}
+.markdown :is(.hljs-string, .hljs-regexp, .hljs-addition) {
+  color: #0a5a2b;
+}
+.markdown :is(.hljs-number, .hljs-literal, .hljs-attr, .hljs-variable, .hljs-built_in, .hljs-meta) {
+  color: #0550ae;
+}
+.markdown :is(.hljs-title, .hljs-section, .hljs-name, .hljs-selector-tag) {
+  color: #6f3fc4;
+}

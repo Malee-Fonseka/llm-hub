@@ -1,0 +1,28 @@
+{
+  "name": "@llm-hub/connector",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=.env src/main.ts",
+    "build": "esbuild src/main.ts --bundle --platform=node --target=node24 --format=cjs --outfile=dist/main.cjs --external:bufferutil --external:utf-8-validate --log-level=warning",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "check:download": "tsx scripts/check-download.ts"
+  },
+  "dependencies": {
+    "@llm-hub/protocol": "workspace:*",
+    "pino": "^10.4.0",
+    "ws": "^8.23.3",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.16",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

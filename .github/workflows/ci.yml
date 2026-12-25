@@ -1,0 +1,73 @@
+# Quality gates for every change. deploy.yml and update.yml run them, too.
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: The commit to check. Empty means the one that started the workflow.
+        type: string
+        default: ""
+
+# Least privilege: the job only reads the repository.
+permissions:
+  contents: read
+
+# A newer push to the same branch or PR cancels the older run.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # Actions are pinned to full commit SHAs (a tag can be moved; a SHA cannot).
+      # To update: resolve the new tag to its commit and change both the SHA and the comment.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      # No version input: the action reads "packageManager" from package.json.
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Test
+        run: pnpm test
+
+      # Bundles the web app and the Worker without uploading (no Cloudflare credentials needed).
+      - name: Build
+        run: pnpm build
+
+      # Validates the node's compose file (task 1.8) against the example settings; builds nothing.
+      - name: Check node compose file
+        run: |
+          cp infra/node/.env.example infra/node/.env
+          docker compose -f infra/node/docker-compose.yml --profile debug config --quiet
+
+      # Last, so a new advisory never hides the results above. Blocks on high/critical only (SECURITY §13).
+      - name: Audit production dependencies
+        run: pnpm audit --prod --audit-level high

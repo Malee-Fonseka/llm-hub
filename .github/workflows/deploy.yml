@@ -1,0 +1,118 @@
+# Puts `main` of a private copy live (ARCHITECTURE §8). It starts only by hand: pressing "Run workflow" is
+# the approval. GitHub's own approval step (an environment with required reviewers) needs a public
+# repository on the Free, Pro and Team plans.
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      backup_made:
+        description: I made a backup (pnpm db:backup --remote). Needed only when a migration is waiting.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One deployment at a time, and never stopped half-way by the next one.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  # First, so that a missing setting does not cost a full run of the checks.
+  ready:
+    name: ready
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the branch and the settings
+        env:
+          IS_PRIVATE: ${{ github.event.repository.private }}
+          HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+          ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          APP_URL: ${{ vars.APP_URL }}
+        run: |
+          problem() { echo "::error::$1"; failed=1; }
+          failed=0
+          # The log of a run shows the address of the site and the restore point of the database.
+          [ "$IS_PRIVATE" = true ] || problem "Deploy from a private copy (ARCHITECTURE §8). Everybody can read the logs of this repository."
+          [ "$GITHUB_REF" = refs/heads/main ] || problem "Only main can be deployed. Choose it under 'Use workflow from'."
+          [ "$HAS_TOKEN" = true ] || problem "The secret CLOUDFLARE_API_TOKEN is missing (ARCHITECTURE §8)."
+          [ -n "$ACCOUNT_ID" ] || problem "The variable CLOUDFLARE_ACCOUNT_ID is missing (ARCHITECTURE §8)."
+          [ -n "$APP_URL" ] || problem "The variable APP_URL is missing (ARCHITECTURE §8)."
+          exit "$failed"
+
+  # The same checks as for every push, on exactly this commit.
+  quality:
+    needs: ready
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    name: deploy
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      # Pinned like in ci.yml: update both files together.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          # No cache: other runs fill it, and this job gets the Cloudflare token.
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
+      # Only the steps that talk to Cloudflare get the token.
+      - name: Prepare the database
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          BACKUP_MADE: ${{ inputs.backup_made }}
+        shell: bash
+        run: |
+          d1() { pnpm --filter @llm-hub/worker exec wrangler d1 "$@"; }
+
+          pending=$(d1 migrations list DB --remote)
+          echo "$pending"
+          # Any other answer counts as a waiting migration.
+          if grep -q "No migrations to apply" <<< "$pending"; then waiting=false; else waiting=true; fi
+          if [ "$waiting" = true ] && [ "$BACKUP_MADE" != true ]; then
+            echo "::error::A migration is waiting. Run 'pnpm db:backup --remote' on your PC, then start this again with the backup box ticked."
+            exit 1
+          fi
+
+          bookmark=$(d1 time-travel info DB)
+          {
+            echo "### Database before this deployment"
+            echo "To go back to it within 7 days (DATA_MODEL \"Backups\"):"
+            echo '```'
+            echo "$bookmark"
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+          if [ "$waiting" = true ]; then pnpm db:migrate:remote; fi
+
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: pnpm --filter @llm-hub/worker run deploy --message "GitHub ${GITHUB_SHA::7}"
+
+      - name: Check the live site
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+        run: pnpm check:live --built

@@ -1,0 +1,12 @@
+# Allowlist for apps/connector/Dockerfile (build context = repository root).
+# Everything is ignored, then only what the build needs is let back in, so .env, .dev.vars,
+# .wrangler, .git and node_modules can never enter the image.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.base.json
+!packages/protocol/package.json
+!packages/protocol/src/**
+!apps/connector/package.json
+!apps/connector/src/**

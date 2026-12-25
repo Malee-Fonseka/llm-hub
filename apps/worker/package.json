@@ -1,0 +1,42 @@
+{
+  "name": "@llm-hub/worker",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/ensure-assets-dir.mjs && wrangler dev",
+    "build": "wrangler deploy --dry-run --outdir dist",
+    "deploy": "wrangler deploy",
+    "types": "node scripts/ensure-assets-dir.mjs && wrangler types --env-file=.dev.vars.example",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p test/tsconfig.json && tsc --noEmit -p contract/tsconfig.json && tsc --noEmit -p scripts/tsconfig.json",
+    "test": "node scripts/ensure-assets-dir.mjs && vitest run && vitest run --config vitest.contract.config.ts",
+    "test:contract": "node scripts/ensure-assets-dir.mjs && vitest run --config vitest.contract.config.ts",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
+    "db:backup": "tsx scripts/db-backup.ts",
+    "check:live": "tsx scripts/check-live.ts",
+    "load:test": "tsx scripts/load-test.ts",
+    "admin:create": "tsx scripts/admin-create.ts"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.11.3",
+    "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2",
+    "drizzle-kit": "^0.31.11",
+    "openai": "7.76.0",
+    "tsx": "^4.23.16",
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "wrangler": "^4.173.1",
+    "ws": "^8.23.3"
+  },
+  "dependencies": {
+    "@llm-hub/protocol": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^5.0.2",
+    "uuid": "^14.0.3",
+    "zod": "catalog:"
+  }
+}

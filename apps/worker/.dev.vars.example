@@ -1,0 +1,10 @@
+# Copy to apps/worker/.dev.vars (git-ignored) for `pnpm dev`. Reference: docs/SECURITY.md §6–7.
+# Same value as NODE_TOKEN in apps/connector/.env; at least 32 characters.
+# Generate: openssl rand -base64 48
+NODE_TOKEN=
+# Encrypts the TOTP secret (AES-256-GCM). Standard base64 of exactly 32 bytes.
+# Generate: openssl rand -base64 32   (losing it means enrolling TOTP again)
+TOTP_ENC_KEY=
+# HMAC key for API keys. Standard base64 of exactly 32 bytes.
+# Generate: openssl rand -base64 32   (changing it invalidates every API key)
+API_KEY_PEPPER=

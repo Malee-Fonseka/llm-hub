@@ -1,0 +1,19 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Shared versions: packages refer to these with "catalog:".
+catalog:
+  typescript: ~6.0.3
+  vitest: ^5.1.2
+  zod: ^4.6.7
+
+# Packages allowed to run install scripts (pnpm blocks all others).
+# esbuild and workerd fetch their platform binary (wrangler, Vitest plugin).
+allowBuilds:
+  esbuild: true
+  workerd: true
+
+# pnpm holds back very new releases by default. Hono 5.0.2 was explicitly chosen in task 0.3.
+minimumReleaseAgeExclude:
+  - hono@5.0.2

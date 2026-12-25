@@ -1,0 +1,140 @@
+/** With the default limits (ARCH §3), of ten questions at once one runs, eight wait, one is refused. */
+const SEQUENTIAL = 50;
+const AT_ONCE = 10;
+const REFUSED = 1;
+
+const TIMEOUT_MS = 180_000;
+const SHORT = { prompt: "Say hello in one short sentence.", max_tokens: 24 };
+/** Long enough that all ten questions arrive before the first answer ends. */
+const LONG = { prompt: "Count from 1 to 200, one number per line.", max_tokens: 200 };
+
+export interface LoadTarget {
+  readonly site: URL;
+  readonly apiKey: string;
+  readonly model: string;
+  readonly fetch?: typeof fetch;
+}
+
+/** One question: how it ended and when. Never the answer itself. */
+interface Result {
+  /** `ok`, an error code of the API, or what went wrong with the connection. */
+  readonly outcome: string;
+  readonly retryAfter: string | null;
+  /** Until the response started, which on `/v1` is the first token. */
+  readonly firstMs: number;
+  readonly totalMs: number;
+}
+
+export interface LoadReport {
+  readonly lines: readonly string[];
+  /** Empty: everything went as designed. */
+  readonly problems: readonly string[];
+}
+
+/**
+ * Sends a small load through the public API: a question that loads the model, 50 one after the other,
+ * 10 at once, and one at the end. It stops early when a question fails that should not.
+ */
+export async function runLoad(target: LoadTarget): Promise<LoadReport> {
+  const lines: string[] = [];
+  const problems: string[] = [];
+
+  const first = await ask(target, SHORT);
+  lines.push(`Warm-up: ${first.outcome}, ${seconds(first.totalMs)}`);
+  if (first.outcome !== "ok") return { lines, problems: [`warm-up: ${first.outcome}`] };
+
+  const answered: Result[] = [];
+  for (let n = 1; n <= SEQUENTIAL; n++) {
+    const result = await ask(target, SHORT);
+    if (result.outcome !== "ok") {
+      problems.push(`question ${String(n)} of ${String(SEQUENTIAL)}: ${result.outcome}`);
+      break;
+    }
+    answered.push(result);
+  }
+  lines.push(`One after the other: ${String(answered.length)} of ${String(SEQUENTIAL)} answered`);
+  lines.push(...times(answered));
+  if (problems.length > 0) return { lines, problems };
+
+  const burst = await Promise.all(Array.from({ length: AT_ONCE }, () => ask(target, LONG)));
+  const ok = burst.filter(({ outcome }) => outcome === "ok");
+  const refused = burst.filter(({ outcome }) => outcome === "queue_full");
+  lines.push(
+    `At once: ${String(ok.length)} of ${String(AT_ONCE)} answered, ${String(refused.length)} refused with queue_full`,
+    ...times(ok),
+  );
+  for (const { outcome } of burst) {
+    if (outcome !== "ok" && outcome !== "queue_full") problems.push(`at once: ${outcome}`);
+  }
+  if (ok.length === AT_ONCE) {
+    problems.push("at once: the queue was not filled, so its limit was not tested");
+  } else if (refused.length !== REFUSED) {
+    problems.push(`at once: ${String(refused.length)} refused, not ${String(REFUSED)}`);
+  }
+  if (refused.some(({ retryAfter }) => retryAfter === null)) {
+    problems.push("at once: refused without Retry-After");
+  }
+
+  const last = await ask(target, SHORT);
+  lines.push(`Afterwards: ${last.outcome}, ${seconds(last.totalMs)}`);
+  if (last.outcome !== "ok") problems.push(`afterwards: ${last.outcome}`);
+  return { lines, problems };
+}
+
+async function ask(
+  { site, apiKey, model, fetch: post = fetch }: LoadTarget,
+  { prompt, max_tokens }: typeof SHORT,
+): Promise<Result> {
+  const start = performance.now();
+  let firstMs = 0;
+  let retryAfter: string | null = null;
+  const end = (outcome: string): Result => ({
+    outcome,
+    retryAfter,
+    firstMs,
+    totalMs: performance.now() - start,
+  });
+  try {
+    const response = await post(new URL("/v1/chat/completions", site), {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model,
+        messages: [{ role: "user", content: prompt }],
+        max_tokens,
+        stream: true,
+      }),
+      redirect: "error",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    firstMs = performance.now() - start;
+    retryAfter = response.headers.get("Retry-After");
+    const body = await response.text();
+    if (response.ok) return end(body.endsWith("data: [DONE]\n\n") ? "ok" : "answer cut off");
+    const code = /"code":"([a-z_]+)"/.exec(body)?.[1];
+    return end(code ?? `status ${String(response.status)}`);
+  } catch (error) {
+    return end(`no answer (${error instanceof Error ? error.name : "Error"})`);
+  }
+}
+
+function times(results: readonly Result[]): string[] {
+  if (results.length === 0) return [];
+  const line = (name: string, values: number[]) => {
+    const sorted = values.sort((a, b) => a - b);
+    const middle = sorted[Math.floor(sorted.length / 2)] ?? 0;
+    return `  ${name}: ${seconds(middle)} typical, ${seconds(sorted.at(-1) ?? 0)} slowest`;
+  };
+  return [
+    line(
+      "first word",
+      results.map(({ firstMs }) => firstMs),
+    ),
+    line(
+      "whole answer",
+      results.map(({ totalMs }) => totalMs),
+    ),
+  ];
+}
+
+const seconds = (ms: number) => `${(ms / 1000).toFixed(2)} s`;

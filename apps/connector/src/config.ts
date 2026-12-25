@@ -1,0 +1,90 @@
+import { z } from "zod";
+
+/** Hosts for which a plain `ws://` hub URL is allowed (SECURITY.md §8, BACKLOG D13). */
+export const LOCAL_HOSTS: ReadonlySet<string> = new Set([
+  "localhost",
+  "127.0.0.1",
+  "[::1]",
+  "host.docker.internal",
+]);
+
+export const LOG_LEVELS = ["fatal", "error", "warn", "info", "debug", "trace", "silent"] as const;
+export type LogLevel = (typeof LOG_LEVELS)[number];
+
+const hubUrl = z.url({ protocol: /^wss?$/, error: "must be a ws:// or wss:// URL" }).refine(
+  (value) => {
+    // An unparsable value is already reported by z.url().
+    if (!URL.canParse(value)) return true;
+    const url = new URL(value);
+    return url.protocol === "wss:" || LOCAL_HOSTS.has(url.hostname);
+  },
+  { error: "must use wss:// (ws:// is allowed only for localhost and host.docker.internal)" },
+);
+
+/** More places to download models from: hosts, separated by commas. */
+const modelSources = z
+  .string()
+  .transform((text) =>
+    text
+      .split(",")
+      .map((host) => host.trim().toLowerCase())
+      .filter((host) => host !== ""),
+  )
+  .pipe(
+    z.array(
+      z.string().regex(/^[a-z0-9][a-z0-9.-]*(:\d{1,5})?$/, {
+        error: "must be host names such as registry.example.com, separated by commas",
+      }),
+    ),
+  );
+
+/** The connector's environment (LOCAL_NODE.md §2). */
+const envSchema = z.object({
+  HUB_URL: hubUrl,
+  NODE_TOKEN: z.string().min(32, { error: "must be at least 32 characters" }),
+  NODE_ID: z.string().min(1).max(128),
+  OLLAMA_URL: z.url({ protocol: /^https?$/ }).default("http://ollama:11434"),
+  LOG_LEVEL: z.enum(LOG_LEVELS).default("info"),
+  MODEL_SOURCES: modelSources.default([]),
+});
+
+export interface Config {
+  readonly hubUrl: string;
+  readonly nodeToken: string;
+  readonly nodeId: string;
+  readonly ollamaUrl: string;
+  readonly logLevel: LogLevel;
+  readonly modelSources: readonly string[];
+}
+
+export type ConfigResult =
+  | { readonly ok: true; readonly config: Config }
+  /** One line per problem: variable name and what is wrong. Never contains a value. */
+  | { readonly ok: false; readonly problems: readonly string[] };
+
+export function loadConfig(env: Readonly<Record<string, string | undefined>>): ConfigResult {
+  // Empty strings count as unset, so `NODE_ID=` in a .env file reports "required".
+  const present = Object.fromEntries(Object.entries(env).filter(([, value]) => value !== ""));
+  const parsed = envSchema.safeParse(present);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      problems: parsed.error.issues.map((issue) => {
+        const name = String(issue.path[0]);
+        return issue.code === "invalid_type" ? `${name}: required` : `${name}: ${issue.message}`;
+      }),
+    };
+  }
+  const e = parsed.data;
+  return {
+    ok: true,
+    config: {
+      hubUrl: e.HUB_URL,
+      nodeToken: e.NODE_TOKEN,
+      nodeId: e.NODE_ID,
+      ollamaUrl: e.OLLAMA_URL,
+      logLevel: e.LOG_LEVEL,
+      modelSources: e.MODEL_SOURCES,
+    },
+  };
+}

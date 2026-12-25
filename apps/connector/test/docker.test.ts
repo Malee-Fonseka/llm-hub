@@ -1,0 +1,32 @@
+import { readFileSync } from "node:fs";
+import { expect, it } from "vitest";
+
+// The containers on the PC (SECURITY §12).
+
+const read = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
+const DIGEST = /:[\w.-]+@sha256:[0-9a-f]{64}$/;
+
+it("every image from outside is pinned by digest", () => {
+  const compose = [...read("infra/node/docker-compose.yml").matchAll(/^ +image: (\S+)/gm)]
+    .map((m) => m[1])
+    .filter((image) => image !== "llm-hub-connector:local"); // built here
+  const dockerfile = [...read("apps/connector/Dockerfile").matchAll(/^FROM (\S+)/gm)].map(
+    (m) => m[1],
+  );
+  expect([compose.length, dockerfile.length]).toEqual([2, 2]);
+  for (const image of [...compose, ...dockerfile]) expect(image).toMatch(DIGEST);
+  expect(new Set(dockerfile).size).toBe(1);
+});
+
+it("every container runs without special rights", () => {
+  const [, services = ""] = read("infra/node/docker-compose.yml").split(
+    /^services:\n|^volumes:\n/m,
+  );
+  const each = services.split(/^ {2}(?=[\w-]+:\n)/m).filter((s) => s.trim() !== "");
+  expect(each).toHaveLength(3);
+  for (const service of each) {
+    expect(service).toMatch(/^ {4}cap_drop: \[ALL\]$/m);
+    expect(service).toMatch(/^ {6}- no-new-privileges:true$/m);
+    expect(service).not.toMatch(/privileged|cap_add|docker\.sock/);
+  }
+});

@@ -1,0 +1,132 @@
+# Takes over a new version of llm-hub into a private copy (ARCHITECTURE §8). It starts only by hand, and it never
+# deploys: read the summary, then use the Deploy workflow.
+#
+# Kept apart on purpose:
+# - the jobs that may write to this repository run only git and GitHub's API, nothing out of the new version;
+# - the job that runs the new version may only read;
+# - no job gets the Cloudflare token, and none can write to the public repository.
+name: Update
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+# Never while a deployment runs: both are about `main`.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  # Written here and not a setting: whoever changes this address chooses whose code runs on your PC and in your cloud.
+  UPSTREAM: https://github.com/Malee-Fonseka/llm-hub.git
+
+jobs:
+  merge:
+    name: merge
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      commit: ${{ steps.merge.outputs.commit }}
+    steps:
+      - name: Check the repository and the branch
+        env:
+          IS_PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          problem() { echo "::error::$1"; failed=1; }
+          failed=0
+          [ "$IS_PRIVATE" = true ] || problem "This is for private copies of llm-hub (ARCHITECTURE §8). This repository is public."
+          [ "$GITHUB_REF" = refs/heads/main ] || problem "Only main can be updated. Choose it under 'Use workflow from'."
+          exit "$failed"
+
+      # Pinned like in ci.yml: update the files together. It keeps its credentials for the push below.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      # The result goes to the branch `update`, not to `main`.
+      - name: Merge the new version
+        id: merge
+        shell: bash
+        run: |
+          stop() { echo "::error::$1"; echo "**Stopped, nothing was changed.** $1" >> "$GITHUB_STEP_SUMMARY"; exit 1; }
+
+          git fetch --quiet --no-tags "$UPSTREAM" main
+          new=$(git rev-parse FETCH_HEAD)
+          if git merge-base --is-ancestor "$new" HEAD; then
+            echo "Nothing new: \`main\` has the newest version." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git merge-base HEAD "$new" > /dev/null || stop "This copy and the public repository have no common history."
+
+          # Workflows decide who gets which token, so a person looks at them first.
+          changed=$(git diff --name-only "HEAD...$new")
+          if grep -q '^\.github/workflows/' <<< "$changed"; then
+            {
+              echo "The new version changes workflows. Look at them on your PC, then merge by hand:"
+              echo '```'
+              echo "git fetch upstream"
+              echo "git diff main...upstream/main -- .github/workflows"
+              echo "git merge upstream/main"
+              echo "git push origin main"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            stop "The new version changes files in .github/workflows. Merge it by hand (see the summary)."
+          fi
+
+          {
+            echo "### New commits"
+            echo '```'
+            git log --no-merges --max-count=50 --format='%h %s' "HEAD..$new"
+            echo '```'
+            echo "### What to do besides pressing Deploy"
+            if grep -q '^apps/worker/migrations/.*\.sql$' <<< "$changed"; then
+              echo "- The database changes: make a backup first (\`pnpm db:backup --remote\`)."
+            fi
+            if grep -qE '^(apps/connector|packages/protocol|infra/node)/' <<< "$changed"; then
+              echo "- The PC side changed: build the connector again after the deployment (LOCAL_NODE §2)."
+            fi
+            echo "- Read what is new. Deploying runs this code with your Cloudflare token."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git merge --quiet -m "Merge the new version of llm-hub" "$new"; then
+            files=$(git diff --name-only --diff-filter=U | paste -sd ' ')
+            git merge --abort
+            stop "Your own changes conflict with the new version: $files. Merge by hand on your PC."
+          fi
+          git push --quiet --force origin HEAD:refs/heads/update
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  # The same checks as for every push, on exactly the merged commit.
+  quality:
+    needs: merge
+    if: needs.merge.outputs.commit != ''
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ needs.merge.outputs.commit }}
+
+  finish:
+    name: finish
+    needs: [merge, quality]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      # No checkout: nothing of the new version is on this machine. Without `force`, GitHub refuses if `main` has
+      # moved since the merge.
+      - name: Move main to the checked commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ needs.merge.outputs.commit }}
+        run: |
+          gh api --silent -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/main" -f sha="$COMMIT" -F force=false
+          gh api --silent -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/update"
+          echo "**\`main\` has the new version, and all checks passed. It is not live yet: press Deploy.**" >> "$GITHUB_STEP_SUMMARY"
