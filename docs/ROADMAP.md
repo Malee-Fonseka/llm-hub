@@ -57,7 +57,7 @@ Goal: strangers may read the code and use it, and nothing in it belongs to one p
       nothing that assumes a certain PC.
 - [ ] **10.6 Private copies:** Deploy works only in a private repository; an Update button takes over new versions
       safely; nothing about a certain installation in any file; a guide. Tried once after 10.7.
-- [ ] **10.7 Publish:** a new repository with one commit, everything checked again, workflows safe for strangers' pull
+- [x] **10.7 Publish:** a new repository with one commit, everything checked again, workflows safe for strangers' pull
       requests, repository settings, then public.
 
 **Acceptance:** a stranger can read, run and deploy the project without asking; an installation gets a new
