@@ -61,11 +61,13 @@ export class AdminRepository implements AdminStore {
     return this.db.select().from(adminUser).where(eq(adminUser.username, username)).get();
   }
 
-  async setPasswordHash(id: string, passwordHash: string, now: number): Promise<void> {
-    await this.db
+  async replacePasswordHash(id: string, from: string, to: string, now: number): Promise<boolean> {
+    const rows = await this.db
       .update(adminUser)
-      .set({ passwordHash, updatedAt: now })
-      .where(eq(adminUser.id, id));
+      .set({ passwordHash: to, updatedAt: now })
+      .where(and(eq(adminUser.id, id), eq(adminUser.passwordHash, from)))
+      .returning({ id: adminUser.id });
+    return rows.length === 1;
   }
 
   /** Stores a pending TOTP secret (enrollment not yet confirmed), only while TOTP is off. */

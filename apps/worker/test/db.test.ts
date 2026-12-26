@@ -128,7 +128,9 @@ describe("AdminRepository", () => {
     expect(await repo.advanceTotpCounter(admin.id, 100, NOW + 3)).toBe(false);
     expect(await repo.advanceTotpCounter(admin.id, 99, NOW + 3)).toBe(false);
     expect(await repo.advanceTotpCounter(admin.id, 101, NOW + 3)).toBe(true);
-    await repo.setPasswordHash(admin.id, "pbkdf2-sha256$2$c$d", NOW + 4);
+    const [old, next] = [admin.passwordHash, "pbkdf2-sha256$2$c$d"];
+    expect(await repo.replacePasswordHash(admin.id, old, next, NOW + 4)).toBe(true);
+    expect(await repo.replacePasswordHash(admin.id, old, "LATE", NOW + 5)).toBe(false);
     expect(await repo.get()).toMatchObject({
       passwordHash: "pbkdf2-sha256$2$c$d",
       totpLastCounter: 101,
@@ -181,9 +183,12 @@ describe("SessionRepository", () => {
   it("gives a session another token once, or replaces all in one step", async () => {
     const repo = new SessionRepository(db());
     for (const h of ["a", "b"]) await repo.create(session(h));
-    expect(await repo.renew("a", "a2")).toBe(true);
-    expect(await repo.renew("a", "a3")).toBe(false);
-    expect(await repo.findByIdHash("a2")).toEqual({ ...session("a2") });
+    const passed = session("a2", { mfaPassed: true });
+    expect(await repo.replace("a", passed)).toBe(true);
+    expect(await repo.replace("a", session("a3"))).toBe(false);
+    expect(await repo.findByIdHash("a")).toBeUndefined();
+    expect(await repo.findByIdHash("a2")).toEqual(passed);
+    expect(await repo.findByIdHash("a3")).toBeUndefined();
     expect(await repo.replaceAll(session("c"))).toBe(2);
     expect(await repo.findByIdHash("a2")).toBeUndefined();
     expect(await repo.findByIdHash("c")).toBeDefined();

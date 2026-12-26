@@ -74,7 +74,7 @@ class RecordingSink implements EventSink {
   }
 }
 
-function setup(options: { sendOk?: boolean } = {}) {
+function setup(options: { sendOk?: boolean; concurrency?: number } = {}) {
   const time = new FakeTime();
   const sent: HubFrameInput[] = [];
   const state = { connection: "conn-1" as string | undefined, sendOk: options.sendOk ?? true };
@@ -91,6 +91,7 @@ function setup(options: { sendOk?: boolean } = {}) {
     schedule: time.schedule,
     log: (level, msg, fields) => logs.push(JSON.stringify({ level, msg, ...fields })),
     ended: (end) => ends.push(end),
+    ...(options.concurrency === undefined ? {} : { concurrency: options.concurrency }),
   });
   const sinks = new Map<string, RecordingSink>();
   const submit = (b: EnqueueBody, paused = false) => {
@@ -373,6 +374,60 @@ describe("InferenceManager", () => {
           retryable: true,
         },
       ]);
+    }
+  });
+
+  it("starts nothing on a connection that is ending", () => {
+    const t = setup({ concurrency: 2 });
+    for (const i of [0, 1, 2, 3]) t.submit(body(i));
+    expect(t.frames("inference.request")).toHaveLength(2);
+    // The socket can still count as open when the hub hears of an error on it.
+    t.manager.connectionClosed("conn-1", false);
+    expect(t.frames("inference.request")).toHaveLength(2);
+    expect(t.manager.stats).toEqual({ inFlight: 0, waiting: 0 });
+    for (const i of [0, 1, 2, 3]) {
+      expect(t.sink(i).terminals).toMatchObject([{ type: "error", code: "NODE_DISCONNECTED" }]);
+    }
+  });
+
+  it("lets two run at once, and replaces the connector of both", () => {
+    const t = setup({ concurrency: 2 });
+    for (const i of [0, 1, 2, 3]) t.submit(body(i));
+    t.delta(1, "b");
+    t.delta(0, "a");
+    t.state.connection = undefined; // the new connector has not said hello yet
+    t.manager.connectionClosed("conn-1", true);
+    expect(t.manager.stats).toEqual({ inFlight: 0, waiting: 2 });
+    t.state.connection = "conn-2";
+    t.manager.connectorReady();
+    expect(t.frames("inference.request").map((f) => f.id)).toEqual([id(0), id(1), id(2), id(3)]);
+    t.done(0); // late, from the old one
+    for (const i of [2, 3]) t.done(i);
+    expect(t.ends.map((end) => [end.body.requestId, end.terminal?.type])).toEqual([
+      [id(0), "error"],
+      [id(1), "error"],
+      [id(2), "done"],
+      [id(3), "done"],
+    ]);
+  });
+
+  it("frees one place for one end, whichever comes first", () => {
+    for (const cancelFirst of [true, false]) {
+      const t = setup({ concurrency: 2 });
+      for (const i of [0, 1, 2, 3]) t.submit(body(i));
+      const last = [
+        () => {
+          t.manager.clientCancelled(id(0));
+        },
+        () => {
+          t.done(0);
+        },
+      ];
+      for (const step of cancelFirst ? last : last.reverse()) step();
+      expect(t.manager.stats).toEqual({ inFlight: 2, waiting: 1 });
+      expect(t.ends).toHaveLength(1);
+      expect(t.ends[0]?.terminal?.type).toBe(cancelFirst ? undefined : "done");
+      expect(t.frames("inference.cancel")).toHaveLength(cancelFirst ? 1 : 0);
     }
   });
 

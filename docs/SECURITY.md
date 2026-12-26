@@ -211,10 +211,15 @@ enumeration by timing).
 - Cookie: `__Host-session=<token>; Path=/; Secure; HttpOnly; SameSite=Strict`. No `Domain`.
 - Lifetime: absolute 7 days; idle 24 h; `last_seen_at` refreshed at most every 5 min.
 - Two stages: after password `mfa_passed=0` (only `/api/auth/totp/*`, `/api/auth/me`, logout allowed);
-  after TOTP a **new** session token is issued with `mfa_passed=1` (session fixation defense).
+  after TOTP a **new** session token is issued with `mfa_passed=1` (session fixation defense). The new session takes the
+  place of the old one in one statement: when that one has ended meanwhile, there is no new one (401).
 - A password change ends every session, in one batch, and gives this browser a new token. "Sign out other sessions" does
   the same with a check that the session still exists. So a copy of the cookie ends, too. The new token does not live
   longer than the old one. Logout deletes the row.
+- **A password change at the same time as something else:** a new hash is stored only in the place of the hash that was
+  checked. So a login that renews an old hash (§2) cannot bring back the old password, and the later of two changes gets
+  409. A login whose password was checked just before the change can still get a password-only session; without a
+  code it opens nothing.
 - As built (task 2.4): a password-only session lives **15 min** (absolute); a full one 7 days / 24 h
   idle. Logging in again deletes the browser's earlier session. An expired session is deleted when
   it is next presented; a cookie that is not 43 base64url characters is refused without a lookup.
@@ -261,7 +266,7 @@ minute (`waitUntil`).
 
 As built (task 3.3, `lib/api-key.ts`, `services/keys.ts`): the HMAC is b64url and never leaves
 `repositories/api-keys.ts`. A stored `allowed_models` that does not parse counts as "nothing allowed",
-never as "all models". Revoking a key stops new requests; running ones finish. An app
+never as "all models". Revoking a key stops new requests; accepted ones finish, waiting ones too. An app
 can be deleted only without an active key (task 9.5); its keys are then `unknown`.
 
 As built (task 3.4, `middleware/apikey-auth.ts`, `services/api-key-auth.ts`): the check covers every
@@ -441,6 +446,7 @@ end of version 1 (task 7.1): all green; the rows about lockout, copied cookies, 
 | [x] | Bodies are not read further than their limit | `worker/test/read-text.test.ts`, `worker/contract/attacks.test.ts` |
 | [x] | Leaving before the end of an answer uses the monthly quota | `worker/test/usage.test.ts`, `worker/contract/attacks.test.ts` |
 | [x] | A copied cookie ends with a password change and with "Sign out other sessions" | `worker/test/auth-routes.test.ts` |
+| [x] | A login at the same time as a password change keeps neither the old password nor a full session | `worker/test/auth-service.test.ts`, `db.test.ts` |
 | [x] | API keys: wrong secret, revoked, expired, deleted app, malformed → identical 401 | `worker/test/apikey-auth.test.ts` |
 | [x] | No secret or content appears in logs | `test/log-guard.ts` in the Worker and the connector (§11) |
 | [x] | Headers present on SPA and API responses | `web/test/headers.test.ts`, `worker/test/http-surface.test.ts` |

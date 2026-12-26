@@ -189,6 +189,21 @@ describe("GET /api/models", () => {
     ]);
   });
 
+  it("adds each model once when asked several times at once", async () => {
+    const answers = await Promise.all(Array.from({ length: 5 }, list));
+    for (const { items } of answers) {
+      expect(items.map((m) => m.name)).toEqual([GEMMA.name, QWEN.name]);
+    }
+    expect(await db().select().from(models)).toHaveLength(2);
+  });
+
+  it("keeps a setting that is saved during the update", async () => {
+    await list();
+    state = online({ ...QWEN, sizeBytes: 7 }, GEMMA);
+    await Promise.all([list(), call("PATCH", modelPath(QWEN.name), { exposed: true }), list()]);
+    expect(await row(QWEN.name)).toMatchObject({ exposed: true, sizeBytes: 7 });
+  });
+
   it("keeps the owner's settings when the engine's metadata changes", async () => {
     await list();
     const owned = {

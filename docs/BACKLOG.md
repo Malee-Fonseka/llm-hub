@@ -315,13 +315,15 @@ Background: ideas [02](ideas/02-public-repo-and-own-deployment.md) and [04](idea
 Background: idea [05](ideas/05-concurrency-and-parallelism.md).
 
 ### 11.1 Tests for things that happen together
-- **Approach:** list the pairs first and mark which ones have a test. Missing or interesting: pause while a request is
-  accepted; connector replaced while two requests run; cancel at the same moment as the last token; model deleted or
-  unloaded while it answers; key deleted or changed while its request waits; two logins with the same code; two
-  downloads of one model; two edits of one chat.
-- **Found so far by reading:** `enqueue` checks and accepts a request without a pause in between, so that is safe. It
-  relies on the Durable Object only for reading the pause flag.
-- **Write them against interfaces,** so that 13.7 can run them against the Node hub.
+- **As built (2026-12-26):** the list of pairs is the table in ARCH §3; no schema or protocol change.
+  - `worker/test/together.test.ts` uses only the hub's HTTP interface and its socket, and says what holds in every order, so
+    13.7 can run it against the Node hub. Only the reset between two tests knows the Durable Object.
+  - `connector/test/together.test.ts`: delete, unload, cancel and a lost connection while the model answers.
+  - Fixed on the way: a new password hash replaces only the one that was checked; a full session only takes the place of a
+    living one; no waiting request starts on a connection that is ending; an edit does not delete a message that came later.
+- **For 11.2:** `InferenceManager` and the connector are tested with two requests at once; the hub as a whole still runs 1.
+- **For 13.4:** `OpTracker.start` reads its storage before it writes. The Durable Object lets nothing in between; on Node the
+  same download would start twice. The same goes for the pause flag that is read before `admit`.
 
 ### 11.2 Parallel requests as a setting
 - **Today:** 1 in `HUB_CONFIG.maxConcurrency` (`hub/config.ts`) and `OLLAMA_NUM_PARALLEL` (`docker-compose.yml`).

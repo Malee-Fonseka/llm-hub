@@ -34,20 +34,9 @@ export class SessionService {
   constructor(private readonly deps: SessionDeps) {}
 
   async create(input: NewSession): Promise<IssuedSession> {
-    const now = this.deps.clock.now();
-    const token = this.deps.crypto.randomToken(32);
-    const session: SessionRecord = {
-      idHash: await this.deps.crypto.sha256(token),
-      userId: input.userId,
-      createdAt: now,
-      expiresAt: now + (input.mfaPassed ? SESSION_ABSOLUTE_MS : SESSION_PENDING_MS),
-      lastSeenAt: now,
-      mfaPassed: input.mfaPassed,
-      ip: input.ip,
-      userAgent: input.userAgent ?? null,
-    };
-    await this.deps.sessions.create(session);
-    return { token, session };
+    const issued = await this.issue(input);
+    await this.deps.sessions.create(issued.session);
+    return issued;
   }
 
   /**
@@ -71,10 +60,13 @@ export class SessionService {
     return session;
   }
 
-  /** Deletes `old` and issues a new token (session fixation defense, SECURITY §3). */
-  async rotate(old: SessionRecord, input: NewSession): Promise<IssuedSession> {
-    await this.deps.sessions.delete(old.idHash);
-    return this.create(input);
+  /**
+   * Puts a new session with a new token in the place of `old` (session fixation defense, SECURITY §3).
+   * Undefined when `old` has ended meanwhile, for example by a password change: then there is none.
+   */
+  async rotate(old: SessionRecord, input: NewSession): Promise<IssuedSession | undefined> {
+    const issued = await this.issue(input);
+    return (await this.deps.sessions.replace(old.idHash, issued.session)) ? issued : undefined;
   }
 
   async revoke(idHash: string): Promise<void> {
@@ -90,7 +82,7 @@ export class SessionService {
   ): Promise<(IssuedSession & { readonly revoked: number }) | undefined> {
     const next = await this.withNewToken(session);
     // One step: of two requests with the same cookie only one gets a new token.
-    if (!(await this.deps.sessions.renew(session.idHash, next.session.idHash))) return undefined;
+    if (!(await this.deps.sessions.replace(session.idHash, next.session))) return undefined;
     const { userId, idHash } = next.session;
     return { ...next, revoked: await this.deps.sessions.deleteOthers(userId, idHash) };
   }
@@ -100,6 +92,22 @@ export class SessionService {
     const next = await this.withNewToken(session);
     const deleted = await this.deps.sessions.replaceAll(next.session);
     return { ...next, revoked: Math.max(0, deleted - 1) }; // without the owner's own
+  }
+
+  private async issue(input: NewSession): Promise<IssuedSession> {
+    const now = this.deps.clock.now();
+    const token = this.deps.crypto.randomToken(32);
+    const session: SessionRecord = {
+      idHash: await this.deps.crypto.sha256(token),
+      userId: input.userId,
+      createdAt: now,
+      expiresAt: now + (input.mfaPassed ? SESSION_ABSOLUTE_MS : SESSION_PENDING_MS),
+      lastSeenAt: now,
+      mfaPassed: input.mfaPassed,
+      ip: input.ip,
+      userAgent: input.userAgent ?? null,
+    };
+    return { token, session };
   }
 
   private async withNewToken(session: SessionRecord): Promise<IssuedSession> {

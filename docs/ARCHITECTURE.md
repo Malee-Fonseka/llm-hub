@@ -182,6 +182,27 @@ because the DO is awake while a request stream is open. Deadlines that must fire
 (`hello` timeout, cleanup of ended model operations) share the single DO alarm: keep a small map of named
 deadlines in DO storage and always set the alarm to the earliest one.
 
+**What happens at the same time** (task 11.1). The order of two events is not fixed; this holds in every order.
+
+| Together | Result |
+|---|---|
+| Pause, and requests | At most the running request finishes; all others get `node_paused`. The unload is sent after it |
+| Pause, and a model load | The load is refused, or it is sent before the unload and the connector stops it |
+| Resume right after a pause | Requests run at once. A late answer to the unload changes nothing |
+| A new connector, and requests | Running ones fail with `NODE_DISCONNECTED`; waiting ones run on the new connector |
+| The connection is lost | Running and waiting requests and all model operations fail; nothing more is sent on it |
+| A cancel, and the last token | One end and one row in the log, which says what the client got |
+| The same model operation several times | One operation, with one id |
+| Cancel of a model operation, and its result | The PC's answer counts |
+| Delete or unload, and an answer of that model | The PC waits about 15 s for the answer to end, then the operation fails (PROTO §7) |
+| A key is revoked or deleted, and its requests | Accepted ones finish, waiting ones too; the next one gets 401 |
+| Two messages in one chat | Both are stored and answered |
+| An edit, and another message or edit in that chat | The edit gets 409 and changes nothing, unless it was first |
+| Two new answers for the same old one | The first takes its place, the second is not stored |
+| A password change, and a login | SECURITY §3 |
+
+Tests: `worker/test/together.test.ts` for the hub, `connector/test/together.test.ts` for the PC, and the tests of each service.
+
 **Metrics.** On each `node.metrics` frame (every 30 s) the DO replaces the latest snapshot in its storage. The
 dashboard shows it; no history is kept in the cloud (ADR-020).
 

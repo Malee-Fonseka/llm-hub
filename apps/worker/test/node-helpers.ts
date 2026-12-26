@@ -70,13 +70,15 @@ export async function connect(headers: Record<string, string> = {}): Promise<Tes
     const text =
       queued ??
       (await new Promise<string>((resolve, reject) => {
-        const timer = setTimeout(() => {
-          reject(new Error(`no frame within ${String(timeoutMs)} ms`));
-        }, timeoutMs);
-        waiters.push((value) => {
+        const waiter = (value: string) => {
           clearTimeout(timer);
           resolve(value);
-        });
+        };
+        const timer = setTimeout(() => {
+          waiters.splice(waiters.indexOf(waiter), 1); // the next frame is for the next call
+          reject(new Error(`no frame within ${String(timeoutMs)} ms`));
+        }, timeoutMs);
+        waiters.push(waiter);
       }));
     return JSON.parse(text) as { type: string; payload: Record<string, unknown> };
   };

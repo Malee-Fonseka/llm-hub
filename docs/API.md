@@ -409,7 +409,8 @@ As built (tasks 6.3 and 6.4):
 - The answer is stored when it ends: `complete`, `cancelled` (with the text so far) or `error`.
 - Regenerate: the old answer stays until the new one ends with some text; otherwise it is kept. It also
   answers a last message that has no answer. Edit-last: changes the chat only when the hub has accepted
-  the request, and the message gets a new id. Both → 409 `conflict` for a chat without a message.
+  the request, and the message gets a new id. Both → 409 `conflict` for a chat without a message; edit-last also
+  when the message is not the last one any more (another window).
 - Title: `New chat`, then the first words of the first message, then a title from the model after the
   first complete answer (some seconds after `done`, so read the chat again). One the owner typed stays.
 - A preset is `{ id, name, model, systemPrompt, params, createdAt, updatedAt }`; `params` as for a message

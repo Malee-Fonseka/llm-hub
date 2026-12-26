@@ -60,6 +60,9 @@ const unknownPreset = (): AppError =>
 const nothingToAnswer = (): AppError =>
   new AppError({ code: "conflict", httpStatus: 409, message: "The chat has no message yet" });
 
+const chatChanged = (): AppError =>
+  new AppError({ code: "conflict", httpStatus: 409, message: "The chat has changed meanwhile" });
+
 const isHistory = (m: Entry): m is Entry & HistoryMessage => m.role !== "system";
 const isAnswer = (m: Entry): boolean => m.role === "assistant" && m.status === "complete";
 const asked = ({ id, content }: NewUserMessage): Entry => ({
@@ -198,7 +201,7 @@ export class ChatService {
 
   /**
    * Puts `message` in the place of the last message and its answer, and answers it. Changes nothing
-   * unless the hub accepts the request.
+   * unless the hub accepts the request and it is still the last message.
    */
   async editLast(id: string, message: NewMessage, call: CallContext): Promise<HubStream> {
     const { chats, clock, ids, hub } = this.deps;
@@ -212,7 +215,7 @@ export class ChatService {
     const title = automaticTitle(turn, history);
     const stream = await this.answer({ ...turn, history }, message, { at, title: title?.to }, call);
     try {
-      await chats.replaceFrom(old.id, added, title);
+      if (!(await chats.replaceLast(old.id, added, title))) throw chatChanged();
     } catch (error) {
       await hub.cancel(call.requestId);
       throw error;

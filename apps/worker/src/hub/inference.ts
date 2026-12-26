@@ -287,11 +287,12 @@ export class InferenceManager {
    * `hello`, still bounded by the queue timer.
    */
   connectionClosed(connection: string, replaced: boolean): void {
-    for (const job of [...this.running.values()]) {
-      if (job.connection === connection) this.finish(job, this.disconnected());
-    }
+    // The waiting ones first: the end of a running one starts the next.
     if (!replaced) {
       for (const job of this.queue.drain()) this.finish(job, this.disconnected());
+    }
+    for (const job of [...this.running.values()]) {
+      if (job.connection === connection) this.finish(job, this.disconnected());
     }
   }
 

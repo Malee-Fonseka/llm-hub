@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { uuidV7IdGen } from "../src/adapters/id.js";
 import { createApp } from "../src/app.js";
 import { conversations, messages, models, presets, requestLogs } from "../src/db/schema.js";
+import { ChatRepository } from "../src/repositories/chat.js";
 import { CHAT_BODY_MAX_CHARS, MESSAGE_MAX } from "../src/routes/api/chat-fields.js";
 import { MESSAGES_PER_PAGE } from "../src/services/chat.js";
 import type { ChatMessageRecord, ConversationRecord } from "../src/services/ports.js";
@@ -618,6 +619,104 @@ describe("editing the last message", () => {
     await play(connector, { content: "right" });
     await edited.text();
     expect(texts(await settled(chat.id, 2))).toEqual(["new", "right"]);
+  });
+});
+
+describe("one chat in two windows", () => {
+  /** A PC that answers every request with "re: " and the question. */
+  async function answering() {
+    const connector = await ready();
+    connector.ws.addEventListener("message", ({ data }) => {
+      const { type, id, payload } = JSON.parse(String(data)) as {
+        type: string;
+        id: string;
+        payload: { messages: { content: string }[] };
+      };
+      if (type !== "inference.request") return;
+      const content = `re: ${payload.messages.at(-1)?.content ?? ""}`;
+      connector.send(frame("inference.delta", { content }, { id }));
+      const usage = { promptTokens: 1, completionTokens: 1 };
+      const done = { finishReason: "stop", usage, timings: { totalMs: 1 } };
+      connector.send(frame("inference.done", done, { id }));
+    });
+  }
+  /** The statuses of both, once both have ended and the hub has logged them. */
+  async function both(...asked: Promise<Response>[]) {
+    const before = (await db().select().from(requestLogs)).length;
+    const answers = await Promise.all(asked);
+    await Promise.all(answers.map((res) => res.text()));
+    await eventually(async () => {
+      expect(await db().select().from(requestLogs)).toHaveLength(before + asked.length);
+    });
+    return answers.map((res) => res.status);
+  }
+
+  it("answers two messages sent at once", async () => {
+    await answering();
+    const { id } = await create();
+    expect(await both(send(id, "one"), send(id, "two"))).toEqual([200, 200]);
+    expect(texts(await settled(id, 4)).sort()).toEqual(["one", "re: one", "re: two", "two"]);
+  });
+
+  it("keeps one of two edits, with its answer", async () => {
+    await answering();
+    const { id } = await create();
+    await both(send(id, "old"));
+    await settled(id, 2);
+    const statuses = await both(editLast(id, "one"), editLast(id, "two"));
+    // Refused, unless the second came late enough to edit the first.
+    expect([200, 409]).toContain(statuses[0]);
+    expect([200, 409]).toContain(statuses[1]);
+    expect(statuses).toContain(200);
+    const chat = await settled(id, 2);
+    expect(["one", "two"]).toContain(texts(chat)[0]);
+    expect(texts(chat)[1]).toBe(`re: ${String(texts(chat)[0])}`);
+  });
+
+  it("does not lose a message that is sent during an edit", async () => {
+    const connector = await ready();
+    const chat = await chatWith(connector, "q", "a");
+    const sent = { id: "", conversationId: chat.id, content: "SENT-TEXT", createdAt: Date.now() };
+    const spy = vi.spyOn(ChatRepository.prototype, "replaceLast");
+    spy.mockImplementationOnce(async function (this: ChatRepository, ...args) {
+      await this.addUserMessage({ ...sent, id: uuidV7IdGen.newId() });
+      return this.replaceLast(...args);
+    });
+    const late = await editLast(chat.id, "EDITED-TEXT");
+    expect([late.status, await errorCode(late)]).toEqual([409, "conflict"]);
+    expect(texts(await open(chat.id))).toEqual(["q", "a", "SENT-TEXT"]);
+    const { id } = await nextOf(connector, "inference.request");
+    expect(await nextOf(connector, "inference.cancel")).toMatchObject({ id });
+  });
+
+  it("changes nothing when the message was edited or the chat deleted meanwhile", async () => {
+    const connector = await ready();
+    const chat = await chatWith(connector, "q", "a");
+    const before = await open(chat.id);
+    const repo = new ChatRepository(db());
+    const by = (conversationId: string) => ({
+      id: uuidV7IdGen.newId(),
+      conversationId,
+      content: "x",
+      createdAt: 5,
+    });
+    const last = before.messages[0]?.id ?? "";
+    expect(await repo.replaceLast(uuidV7IdGen.newId(), by(chat.id))).toBe(false);
+    const other = await create();
+    expect(await repo.replaceLast(last, by(other.id), { from: "TITLE-TEXT", to: "X" })).toBe(false);
+    expect(await open(chat.id)).toEqual(before);
+    expect((await open(other.id)).conversation).toEqual(other);
+  });
+
+  it("replaces an answer once when it is asked for again twice", async () => {
+    await answering();
+    const { id } = await create();
+    await both(send(id, "q"));
+    const old = await settled(id, 2);
+    expect(await both(regenerate(id), regenerate(id))).toEqual([200, 200]);
+    const chat = await open(id);
+    expect(texts(chat)).toEqual(["q", "re: q"]);
+    expect(chat.messages[1]?.id).not.toBe(old.messages[1]?.id);
   });
 });
 

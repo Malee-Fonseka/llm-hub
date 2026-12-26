@@ -69,7 +69,7 @@ version with two buttons; the public repository holds no secret, no personal dat
 
 Goal: known behaviour when things happen at once, and more than one request at a time for those whose card can do it.
 
-- [ ] **11.1 Tests for things that happen together:** request, cancel, pause, replaced connector, model operations,
+- [x] **11.1 Tests for things that happen together:** request, cancel, pause, replaced connector, model operations,
       deleting a key.
 - [ ] **11.2 Parallel requests as a setting** that reaches the hub and Ollama from one place. Default 1.
 - [ ] **11.3 Fairness and quota:** one API key cannot fill the queue; how exact the quota is, is decided and written
