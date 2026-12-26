@@ -55,7 +55,7 @@ Goal: strangers may read the code and use it, and nothing in it belongs to one p
 - [x] **10.4 No installation's settings in the repository:** `database_id`, names, addresses.
 - [x] **10.5 Documentation for strangers:** licence, README, how to report a security problem, how to contribute;
       nothing that assumes a certain PC.
-- [ ] **10.6 Private copies:** Deploy works only in a private repository; an Update button takes over new versions
+- [x] **10.6 Private copies:** Deploy works only in a private repository; an Update button takes over new versions
       safely; nothing about a certain installation in any file; a guide. Tried once after 10.7.
 - [x] **10.7 Publish:** a new repository with one commit, everything checked again, workflows safe for strangers' pull
       requests, repository settings, then public.

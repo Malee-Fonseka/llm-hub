@@ -289,8 +289,7 @@ Background: ideas [02](ideas/02-public-repo-and-own-deployment.md) and [04](idea
   - `worker/contract/workflows.test.ts` runs the scripts out of the workflow files with real Git repositories.
   - Documents, archive, comments and test data say nothing about a certain person, PC, place or installation.
 - **Seen on GitHub (2026-12-26):** Update takes over a normal change, and GitHub's own token can move `main` through the API.
-- **Still to do before the tick:** run Update once when the new version changes a workflow file. It has to stop, and the
-  merge by hand from its summary has to work.
+  It stops when the new version changes a workflow file, and the merge by hand from its summary works.
 - **Note:** GitHub's required reviewers need a public repository on the Free plan, so private copies keep the button.
 
 ### 10.7 Publish
