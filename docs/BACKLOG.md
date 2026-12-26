@@ -288,12 +288,15 @@ Background: ideas [02](ideas/02-public-repo-and-own-deployment.md) and [04](idea
     somebody else's code.
   - `worker/contract/workflows.test.ts` runs the scripts out of the workflow files with real Git repositories.
   - Documents, archive, comments and test data say nothing about a certain person, PC, place or installation.
-- **Still to do before the tick:** run Update on GitHub, once with a normal change and once with a changed workflow file. It
-  can only fetch when the new repository is public, so this comes after 10.7. Also look there whether GitHub's own
-  token can move `main` through the API.
+- **Seen on GitHub (2026-12-26):** Update takes over a normal change, and GitHub's own token can move `main` through the API.
+- **Still to do before the tick:** run Update once when the new version changes a workflow file. It has to stop, and the
+  merge by hand from its summary has to work.
 - **Note:** GitHub's required reviewers need a public repository on the Free plan, so private copies keep the button.
 
 ### 10.7 Publish
+- **As built (2026-12-26):** public, checked without login: the files, the author of each commit, CI, the rules for `main`,
+  private vulnerability reporting.
+- **For later commits:** a merge on GitHub's website uses the name of the GitHub profile, not the one from the Git settings.
 - **Approach:** a new, still private repository. One commit with the files of `main`, made in a new folder, so that no old
   commit, branch or tag comes along. Its author uses GitHub's no-reply address, also for later commits.
 - **Checklist:** search all files once more for secrets, personal data and addresses, also with a private list of words that
