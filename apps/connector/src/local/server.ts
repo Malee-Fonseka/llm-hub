@@ -4,6 +4,7 @@ import type { Charts, ChartDays } from "../history/charts.js";
 import type { Logger } from "../log.js";
 import { refusal } from "./guard.js";
 import type { LiveFeed } from "./live.js";
+import type { Page } from "./page.js";
 
 export const MAX_WATCHERS = 8;
 export const MAX_CONNECTIONS = 32;
@@ -38,6 +39,7 @@ export interface LocalServerDeps {
   readonly live: LiveFeed;
   /** Undefined when no history can be read. */
   readonly charts: (days: ChartDays, offsetMin: number) => Charts | undefined;
+  readonly page: Page;
   readonly log: Logger;
   readonly now?: () => number;
 }
@@ -112,14 +114,18 @@ export function startLocalServer(deps: LocalServerDeps): LocalServer {
 
   const server: Server = createServer({ maxHeaderSize: 8 * 1024 }, (request, response) => {
     for (const [name, value] of Object.entries(LOCAL_HEADERS)) response.setHeader(name, value);
-    const refused = refusal(request, portOf(server));
+    const [path = "", query = ""] = (request.url ?? "").split("?", 2);
+    const refused = refusal(request, portOf(server), path === "/");
     if (refused !== undefined) {
       response.setHeader("Connection", "close");
       fail(response, refused.status, refused.code, refused.message);
       return;
     }
-    const [path, query = ""] = (request.url ?? "").split("?", 2);
-    if (path === "/live") stream(response);
+    const file = deps.page.get(path);
+    if (file !== undefined) {
+      response.writeHead(200, { "Content-Type": file.type });
+      response.end(file.body);
+    } else if (path === "/live") stream(response);
     else if (path === "/history") history(response, new URLSearchParams(query));
     else fail(response, 404, "not_found", "Not found");
   });

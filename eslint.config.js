@@ -44,7 +44,7 @@ export default tseslint.config(
   },
   {
     // Every log line goes through the logger, where the tests check it (SECURITY §14).
-    files: ["apps/*/src/**", "packages/*/src/**"],
+    files: ["apps/*/src/**", "apps/connector/page/**", "packages/*/src/**"],
     ignores: ["apps/worker/src/log.ts"],
     rules: { "no-console": "error" },
   },

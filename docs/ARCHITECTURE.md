@@ -228,8 +228,8 @@ and refuse many that would have fitted.
 Tests: `worker/test/together.test.ts` for the hub, `connector/test/together.test.ts` for the PC, and the tests of each service.
 
 **Metrics.** On each `node.metrics` frame (every 30 s) the DO replaces the latest snapshot in its storage. The
-dashboard shows it; no history is kept in the cloud (ADR-020). The connector keeps one on the PC (DATA_MODEL "History on
-the PC").
+dashboard shows it; no history is kept in the cloud (ADR-020). The connector keeps
+one on the PC and shows it on a page there (API §5, DATA_MODEL "History on the PC").
 
 ## 4. Model management flow
 

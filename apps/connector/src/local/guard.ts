@@ -19,8 +19,20 @@ function valuesOf(request: IncomingMessage, name: string): string[] {
   return rawHeaders.filter((_, i) => i % 2 === 1 && rawHeaders[i - 1]?.toLowerCase() === name);
 }
 
-/** Why this request gets no answer, or undefined when it comes from this PC and its own page. */
-export function refusal(request: IncomingMessage, port: number): Refusal | undefined {
+/** Somebody follows a link to this address, in a tab of its own: not a picture, frame or script. */
+const isOpenedAsPage = (request: IncomingMessage): boolean =>
+  valuesOf(request, "sec-fetch-mode").join() === "navigate" &&
+  valuesOf(request, "sec-fetch-dest").join() === "document";
+
+/**
+ * Why this request gets no answer, or undefined when it comes from this PC and its own page.
+ * `linkable`: links on other websites may lead here. Only for the page itself, which holds no numbers.
+ */
+export function refusal(
+  request: IncomingMessage,
+  port: number,
+  linkable: boolean,
+): Refusal | undefined {
   // A foreign name that points at this PC (DNS rebinding) arrives with that name.
   const [host = "", ...more] = valuesOf(request, "host");
   const isLocal = LOCAL_NAMES.some(
@@ -31,7 +43,10 @@ export function refusal(request: IncomingMessage, port: number): Refusal | undef
   if (valuesOf(request, "origin").some((origin) => origin !== `http://${host}`)) {
     return forbidden("Not for other websites");
   }
-  if (valuesOf(request, "sec-fetch-site").some((s) => s !== "same-origin" && s !== "none")) {
+  const isForeign = valuesOf(request, "sec-fetch-site").some(
+    (site) => site !== "same-origin" && site !== "none",
+  );
+  if (isForeign && !(linkable && isOpenedAsPage(request))) {
     return forbidden("Not for other websites");
   }
   if (request.method !== "GET") {

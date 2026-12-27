@@ -369,14 +369,13 @@ Background: idea [07](ideas/07-local-live-dashboard.md), version A. ADR-020.
     script or a frame, and a foreign name for the PC got 403.
   - **Charts are added up in the connector's own thread:** with 200,000 requests, 30 days took about 0.4 s, 7 days under 0.1 s.
     So a result is kept for a minute. If that is ever too slow, move it to a worker thread.
-- **For 12.3:** the page itself must also open when somebody follows a link to it from another website: a browser then sends
-  `Sec-Fetch-Site: cross-site`. Allow that for the page only, which holds no numbers, never for `/live` and `/history`.
 
 ### 12.3 The page
-- **Suggested:** one small static page without a framework, charts as SVG, built into the connector's bundle. Look at the
-  colours and chart rules of the web app. No server address of the hub, token or application name on it.
-- **Shows:** connection to the cloud and since when, paused or not if the connector knows it, GPU, loaded models, running
-  requests (model, seconds, tokens so far), last errors as codes; the three charts for 1, 7 and 30 days.
+- **As built (2026-12-27):** `apps/connector/page/`, plain TypeScript without a framework, about 20 KB. `build:page` puts it into
+  `dist/page`, next to the bundle and not inside it, so that it also works with `tsx`. Not shown: whether llm-hub is paused.
+  - **Watches only while its tab can be seen,** so a forgotten tab does not keep the card busy. Without an update for 5 s it
+    connects again: a browser does not try again after a refusal.
+  - **Colours are a copy** of those in the web app; `page.test.ts` checks their contrast. Change both.
 - **Later, not now:** a pause button. The pause belongs to the hub, so it needs a protocol change.
 
 ### 12.4 Ship it

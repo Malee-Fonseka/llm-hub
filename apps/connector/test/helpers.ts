@@ -404,6 +404,9 @@ export function captureLogger(): { log: Logger; lines: string[] } {
   return { log, lines };
 }
 
+/** Without a built page: only the tests of the page build it. */
+export const PAGE_DIR = "no-such-folder";
+
 export function testConfig(hubUrl: string, ollamaUrl: string): Config {
   return {
     hubUrl,

@@ -56,8 +56,8 @@ Both restart by themselves when they crash and after a reboot (§3), and keep at
 | `PARALLEL_REQUESTS` | `1` | Requests that the PC answers at once, 1 to 8 (§5). Ollama gets the same number |
 | `LOG_LEVEL` | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent` |
 
-Two more are for the local dashboard, which is still being built. Outside Docker, the connector then answers on this PC
-(API §5). In Docker they have no use yet: `docker-compose.yml` publishes no port.
+Two more are for the local dashboard: a page with what the PC is doing right now, and charts for up to 30 days. Outside
+Docker, open `http://localhost:<LOCAL_PORT>` on this PC (API §5). In Docker they have no use yet: `docker-compose.yml` publishes no port.
 
 | Variable | Default | Notes |
 |---|---|---|
@@ -67,7 +67,7 @@ Two more are for the local dashboard, which is still being built. Outside Docker
 A wrong setting stops the connector with a message that names it. How often it reports the load is set by the hub.
 
 **History.** For 30 days the connector keeps numbers about each request (when, which model, tokens, times, how it ended)
-and about the graphics card, for the local dashboard that is being built. Prompts and answers are never in it, and it does
+and about the graphics card, for the local dashboard. Prompts and answers are never in it, and it does
 not leave the PC (DATA_MODEL "History on the PC"). `HISTORY_FILE` says where; the image sets it to `/data/history.db`, and
 without the variable nothing is stored. To delete the history, run `down`, then `docker volume rm llm-hub-history`, then
 `up -d`.

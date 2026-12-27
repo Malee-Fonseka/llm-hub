@@ -1,12 +1,15 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { execSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { delimiter, join } from "node:path";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import packageJson from "../package.json" with { type: "json" };
 import { startConnector, type RunningConnector } from "../src/connector.js";
 import type { Charts } from "../src/history/charts.js";
 import { HistoryStore, type RequestEnd } from "../src/history/store.js";
 import { LiveFeed, MAX_ERRORS, RecentErrors, type LiveState } from "../src/local/live.js";
+import { loadPage, type Page } from "../src/local/page.js";
 import {
   CHARTS_KEPT_MS,
   LOCAL_HEADERS,
@@ -17,6 +20,7 @@ import {
 } from "../src/local/server.js";
 import {
   captureLogger,
+  PAGE_DIR,
   contentLine,
   FAST,
   NVIDIA_SMI_LINE,
@@ -41,6 +45,11 @@ const EMPTY: Charts = {
   gpu: [],
 };
 
+const PAGE: Page = new Map([
+  ["/", { type: "text/html; charset=utf-8", body: Buffer.from("<p>the page</p>") }],
+  ["/page.js", { type: "text/javascript; charset=utf-8", body: Buffer.from("// the script") }],
+]);
+
 let servers: LocalServer[] = [];
 afterEach(() => {
   for (const server of servers) server.close();
@@ -49,7 +58,9 @@ afterEach(() => {
 });
 
 /** A server without a connector. `big` makes every update larger. */
-async function serve(options: { charts?: () => Charts | undefined; big?: string } = {}) {
+async function serve(
+  options: { charts?: () => Charts | undefined; big?: string; page?: Page } = {},
+) {
   const { log, lines } = captureLogger();
   const gpu = vi.fn(() => Promise.resolve({ utilPct: 5 }));
   let now = 1_000;
@@ -73,6 +84,7 @@ async function serve(options: { charts?: () => Charts | undefined; big?: string 
     address: "127.0.0.1",
     live,
     charts,
+    page: options.page ?? PAGE,
     log,
     now: () => now,
   });
@@ -198,7 +210,7 @@ describe("who may read", () => {
 
   it("every answer has the security headers", async () => {
     const { url, port } = await serve();
-    for (const path of ["/history?days=1", "/history?days=2", "/live", "/", "/nothing"]) {
+    for (const path of ["/history?days=1", "/history?days=2", "/live", "/", "/page.js", "/no"]) {
       const response = await fetch(url + path);
       for (const [name, value] of Object.entries(LOCAL_HEADERS)) {
         expect(response.headers.get(name)).toBe(value);
@@ -207,6 +219,126 @@ describe("who may read", () => {
     }
     const { text } = await raw(port, get("/", "evil.test"));
     expect(text).toContain("Content-Security-Policy: default-src 'self'; ");
+  });
+});
+
+describe("the page", () => {
+  /** What Chrome sends when somebody follows a link on another website. */
+  const LINK = [
+    "Sec-Fetch-Site: cross-site",
+    "Sec-Fetch-Mode: navigate",
+    "Sec-Fetch-Dest: document",
+  ];
+  const get = (port: number, path: string, more: string[]) =>
+    raw(port, [
+      `GET ${path} HTTP/1.1`,
+      `Host: localhost:${String(port)}`,
+      "Connection: close",
+      ...more,
+    ]);
+
+  it("comes with its script, each with its type", async () => {
+    const { url } = await serve();
+    for (const [path, { type, body }] of PAGE) {
+      const response = await fetch(url + path);
+      expect(response.headers.get("content-type")).toBe(type);
+      expect(await response.text()).toBe(body.toString());
+    }
+    expect((await fetch(`${url}/index.html`)).status).toBe(404);
+    expect((await fetch(`${url}/page.js/../../package.json`)).status).toBe(404);
+  });
+
+  it("opens from a link on another website", async () => {
+    const { port } = await serve();
+    for (const path of ["/", "/?from=mail"]) {
+      const { status, text } = await get(port, path, LINK);
+      expect(status).toBe(200);
+      expect(text).toContain("<p>the page</p>");
+    }
+  });
+
+  it.each(["/live", "/history?days=1", "/page.js", "/no", "//", "/live?/"])(
+    "a link on another website does not open %s",
+    async (path) => {
+      const { port, gpu, charts } = await serve();
+      expect((await get(port, path, LINK)).status).toBe(403);
+      expect(gpu).not.toHaveBeenCalled();
+      expect(charts).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["a frame", ["Sec-Fetch-Mode: navigate", "Sec-Fetch-Dest: iframe"]],
+    ["a script", ["Sec-Fetch-Mode: no-cors", "Sec-Fetch-Dest: script"]],
+    ["a request", ["Sec-Fetch-Mode: cors", "Sec-Fetch-Dest: empty"]],
+    ["a form", ["Origin: https://evil.test", ...LINK.slice(1)]],
+    ["nothing that says what it is", []],
+  ])("another website does not get it as %s", async (_, more) => {
+    const { port } = await serve();
+    expect((await get(port, "/", ["Sec-Fetch-Site: cross-site", ...more])).status).toBe(403);
+  });
+
+  it("a foreign name does not get it either", async () => {
+    const { port } = await serve();
+    const lines = ["GET / HTTP/1.1", `Host: evil.test:${String(port)}`, ...LINK];
+    expect((await raw(port, [...lines, "Connection: close"])).status).toBe(403);
+  });
+
+  it("is missing without a build, and the log does not name the folder", () => {
+    const folder = mkdtempSync(join(tmpdir(), "llm-hub-page-"));
+    try {
+      const { log, lines } = captureLogger();
+      writeFileSync(join(folder, "index.html"), "only a part");
+      expect(loadPage(folder, log).size).toBe(0);
+      expect(lines.join("")).toContain("the local page is not built");
+      expect(lines.join("")).not.toContain("llm-hub-page-");
+      for (const file of ["page.js", "page.css"]) writeFileSync(join(folder, file), file);
+      expect([...loadPage(folder, log).keys()]).toEqual(["/", "/page.js", "/page.css"]);
+    } finally {
+      rmSync(folder, { recursive: true });
+    }
+  });
+});
+
+describe("the built page", () => {
+  let folder: string;
+  beforeAll(() => {
+    folder = mkdtempSync(join(tmpdir(), "llm-hub-page-"));
+    const command = packageJson.scripts["build:page"].replace(
+      "--outdir=dist/page",
+      `"--outdir=${folder.replaceAll("\\", "/")}"`,
+    );
+    expect(command).toContain("llm-hub-page-");
+    const bin = join(process.cwd(), "node_modules/.bin");
+    const path = `${bin}${delimiter}${process.env.PATH ?? ""}`;
+    execSync(command, { env: { ...process.env, PATH: path, Path: path } });
+  });
+  afterAll(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  it("has everything it needs, and nothing from another address", () => {
+    const { log, lines } = captureLogger();
+    const page = loadPage(folder, log);
+    expect(lines).toEqual([]);
+    const text = (path: string) => page.get(path)?.body.toString() ?? "";
+    const html = text("/");
+    expect([...html.matchAll(/(?:src|href)="([^"]*)"/g)].map((m) => m[1])).toEqual([
+      "data:,",
+      "/page.css",
+      "/page.js",
+    ]);
+    expect(html).not.toMatch(/<script(?! src=)|<style|\son\w+=/); // the CSP refuses them
+    expect(text("/page.css")).not.toMatch(/url\(|@import/);
+    const addresses = text("/page.js").match(/\w+:\/\/[^"'`]*/g) ?? [];
+    expect(new Set(addresses)).toEqual(new Set(["http://www.w3.org/2000/svg"])); // only a name
+  });
+
+  it("is what the connector serves", async () => {
+    const { url } = await serve({ page: loadPage(folder, captureLogger().log) });
+    expect(await (await fetch(url)).text()).toContain("<title>llm-hub on this PC</title>");
+    expect(await (await fetch(`${url}/page.js`)).text()).toContain("EventSource");
+    expect((await fetch(`${url}/page.css`)).headers.get("content-type")).toContain("text/css");
   });
 });
 
@@ -444,6 +576,7 @@ describe("the connector", () => {
       {
         log,
         clientOptions: { timings: FAST, random: () => 0.5 },
+        pageDir: PAGE_DIR,
         minReportGapMs: 0,
         runNvidiaSmi: () => Promise.resolve(NVIDIA_SMI_LINE),
       },

@@ -407,16 +407,19 @@ largest context gives about half of that.
   that the hub asks for is sent at most every 5 s.
 - **The history on the PC (task 12.1)** is not encrypted and holds no private text, but it shows when which model was used.
   Whoever can use Docker on the PC can read it. The cloud side cannot: no command reads it.
-- **The local server (task 12.2)** gives the numbers of API §5 to a page on this PC. It is off unless `LOCAL_PORT` is set.
+- **The local server (tasks 12.2 and 12.3)** has a page for this PC, and gives it the numbers of API §5. It is off unless `LOCAL_PORT` is set.
   It only reads, and there is no login, so these checks (`local/guard.ts`) decide:
   - **Other websites:** a page in the browser can send requests to any port of its PC. A request with an `Origin` other than
     the server's own, or with `Sec-Fetch-Site` other than `same-origin` or `none`, gets 403; other ports of this PC count as
     other websites. There are no CORS headers, and `Cross-Origin-Resource-Policy: same-origin` keeps the browser from
-    handing out an answer.
+    handing out an answer. A link on another website may open the page (`/`, as a document in a tab of its own): it holds no
+    numbers, and asks for them itself.
   - **A foreign name that points at this PC** (DNS rebinding): `Host` must be a local name with the right port, exactly once.
     Node itself accepts two of them, or none with HTTP/1.0.
   - **Other devices:** it listens on `127.0.0.1`. `LOCAL_ADDRESS=0.0.0.0` is for a container only, where the published port must
     be bound to `127.0.0.1`.
+  - **Names from outside:** model names and error codes become text nodes or attribute values, never HTML (`page/dom.ts`),
+    and the CSP allows only the script and requests of this server.
   - **Too much:** 8 viewers, 32 connections, 10 s to send a request.
   - The headers of §8, without `Strict-Transport-Security`: there is no https here.
   - **What remains:** every program and user of this PC can read the numbers, and so can another container in the same Docker

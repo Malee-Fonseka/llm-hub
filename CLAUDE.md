@@ -115,7 +115,7 @@ llm-hub/
 │  │  ├─ contract/             # Tests in Node: OpenAI SDK against the real Worker, database backup
 │  │  └─ wrangler.jsonc
 │  ├─ web/                    # React SPA; build output is the Worker's assets directory
-│  └─ connector/              # Node service on the PC
+│  └─ connector/              # Node service on the PC; page/ is the local dashboard it serves
 ├─ packages/
 │  └─ protocol/
 ├─ infra/node/                # docker-compose.yml + .env.example for Ollama + connector

@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CONNECTOR_VERSION, startConnector, type RunningConnector } from "../src/connector.js";
 import {
   captureLogger,
+  PAGE_DIR,
   contentLine,
   FAST,
   sleep,
@@ -49,6 +50,7 @@ function start(
       timings: { ...FAST, pongTimeoutMs: options.pongTimeoutMs ?? FAST.pongTimeoutMs },
       random: () => 0.5,
     },
+    pageDir: PAGE_DIR,
     minReportGapMs: 0,
     runNvidiaSmi: options.nvidiaSmi ?? (() => Promise.resolve(NVIDIA_SMI_LINE)),
     ...(options.stayDownReminderMs === undefined

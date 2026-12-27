@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { startConnector, type RunningConnector } from "../src/connector.js";
 import {
   captureLogger,
+  PAGE_DIR,
   contentLine,
   FAST,
   finalLine,
@@ -35,6 +36,7 @@ beforeEach(async () => {
   connector = startConnector(testConfig(hub.url, ollama.url), {
     log: captureLogger().log,
     clientOptions: { timings: { ...FAST, pongTimeoutMs: 2_000 }, random: () => 0.5 },
+    pageDir: PAGE_DIR,
     minReportGapMs: 0,
     runNvidiaSmi: () => Promise.resolve(NVIDIA_SMI_LINE),
   });

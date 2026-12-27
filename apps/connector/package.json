@@ -5,9 +5,10 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "dev": "tsx watch --env-file-if-exists=.env src/main.ts",
-    "build": "esbuild src/main.ts --bundle --platform=node --target=node24 --format=cjs --outfile=dist/main.cjs --external:bufferutil --external:utf-8-validate --log-level=warning",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "dev": "pnpm run build:page && tsx watch --env-file-if-exists=.env src/main.ts",
+    "build": "pnpm run build:page && esbuild src/main.ts --bundle --platform=node --target=node24 --format=cjs --outfile=dist/main.cjs --external:bufferutil --external:utf-8-validate --log-level=warning",
+    "build:page": "esbuild page=page/main.ts page/page.css page/index.html --bundle --minify --target=es2022 --loader:.html=copy --outdir=dist/page --log-level=warning",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p page/tsconfig.json",
     "test": "vitest run",
     "check:download": "tsx scripts/check-download.ts"
   },
@@ -20,7 +21,9 @@
   "devDependencies": {
     "@types/node": "^26.6.12",
     "@types/ws": "^8.18.2",
+    "axe-core": "^4.14.1",
     "esbuild": "^0.28.2",
+    "jsdom": "^31.0.0",
     "tsx": "^4.23.16",
     "typescript": "catalog:",
     "vitest": "catalog:"

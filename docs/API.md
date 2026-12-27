@@ -446,7 +446,7 @@ open socket.
 
 ## 5. Local server on the PC
 
-Served by the **connector**, not by the cloud, for the local dashboard (phase 12; the page itself is not built yet). It is
+Served by the **connector**, not by the cloud: the local dashboard, and the numbers for it. It is
 off unless `LOCAL_PORT` is set (LOCAL_NODE §2): `http://localhost:<LOCAL_PORT>`. Only `GET`, no login, numbers and codes
 only. Who may read is in SECURITY §12. Errors look like those of `/api`:
 
@@ -457,6 +457,9 @@ only. Who may read is in SECURITY §12. Errors look like those of `/api`:
 | 404 / 405 | `not_found` / `method_not_allowed` | |
 | 503 | `too_many_viewers` | 8 streams of `/live` are open |
 | 503 | `no_history` | there is no `HISTORY_FILE`, or it cannot be read |
+
+**`GET /`**, `/page.js` and `/page.css`: the page. It holds no numbers itself. While its tab can be seen, it reads `/live` all
+the time and `/history` every 5 minutes. Without a built page (`build:page`) they are 404.
 
 **`GET /live`**: server-sent events, one `data:` line per second. The card and Ollama are asked only while somebody watches,
 once for all. A viewer that leaves more than 256 KB unread is dropped.

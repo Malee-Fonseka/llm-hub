@@ -1,0 +1,296 @@
+/* The colours of the web app (apps/web/src/index.css), as hex. page.test.ts checks their contrast. */
+:root {
+  color-scheme: light dark;
+  --background: #ffffff;
+  --card: #ffffff;
+  --foreground: #0a0a0a;
+  --muted: #f5f5f5;
+  --muted-foreground: #6b6b6b;
+  --border: #e5e5e5;
+  --control: #8f8f8f;
+  --destructive: #d4000a;
+  --chart-1: #257de0;
+  --chart-2: #f47230;
+  --chart-3: #00b894;
+  --other: #8f8f8f;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0a0a0a;
+    --card: #171717;
+    --foreground: #fafafa;
+    --muted: #262626;
+    --muted-foreground: #a1a1a1;
+    --border: #2e2e2e;
+    --control: #737373;
+    --destructive: #ff6467;
+    --chart-1: #338ced;
+    --chart-2: #e76624;
+    --chart-3: #00a888;
+    --other: #8f8f8f;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font:
+    14px/1.5 system-ui,
+    sans-serif;
+}
+main {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+}
+h1,
+h2,
+h3,
+p,
+ul,
+dl,
+dd {
+  margin: 0;
+  padding: 0;
+}
+h1 {
+  font-size: 24px;
+  line-height: 1.25;
+}
+h2 {
+  font-size: 18px;
+}
+h3 {
+  font-size: 15px;
+}
+ul {
+  list-style: none;
+}
+.quiet {
+  color: var(--muted-foreground);
+}
+.name {
+  font-weight: 500;
+}
+li {
+  overflow-wrap: anywhere;
+}
+:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 2px;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  gap: 16px;
+  margin-top: 12px;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+}
+.wide {
+  grid-column: 1 / -1;
+}
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.badge {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 1px 8px;
+  border: 1px solid var(--control);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.badge.good {
+  border-color: var(--foreground);
+  background: var(--foreground);
+  color: var(--background);
+}
+.badge.bad {
+  border-color: var(--destructive);
+  color: var(--destructive);
+}
+.notice {
+  margin-top: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--destructive);
+  border-radius: 10px;
+}
+.notice:empty {
+  display: none;
+}
+
+.readings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 24px;
+}
+.readings dd {
+  font-weight: 600;
+}
+.meter {
+  height: 8px;
+  margin-top: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--chart-1) 20%, transparent);
+}
+.meter > div {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--chart-1);
+}
+.old .meter > div {
+  background: var(--other);
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.period {
+  display: flex;
+  gap: 4px;
+}
+button {
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid var(--control);
+  border-radius: 8px;
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+button:hover {
+  background: var(--muted);
+}
+button[aria-pressed="true"] {
+  border-color: var(--foreground);
+  background: var(--foreground);
+  color: var(--background);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-bottom: 8px;
+  color: var(--muted-foreground);
+}
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.key {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.plot {
+  position: relative;
+  min-height: 220px;
+}
+.plot svg {
+  display: block;
+  touch-action: pan-y;
+}
+.plot text {
+  fill: var(--muted-foreground);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.grid {
+  stroke: var(--border);
+}
+.cross {
+  stroke: var(--control);
+}
+.band {
+  fill: var(--muted);
+}
+.tip {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  max-width: 240px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 15%);
+  pointer-events: none;
+}
+.tip:empty {
+  display: none;
+}
+.tip li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.tip .key {
+  height: 3px;
+}
+.tip strong {
+  min-width: 48px;
+}
+.loading {
+  opacity: 0.6;
+}
+
+summary {
+  padding: 4px 0;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.scroll {
+  max-height: 256px;
+  overflow: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th,
+td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+th {
+  font-weight: 500;
+}
+td:first-child {
+  white-space: nowrap;
+}
+th:first-child,
+td:first-child,
+.text {
+  text-align: left;
+}

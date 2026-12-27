@@ -10,6 +10,7 @@ import { BUCKET_MS, HistoryStore, KEEP_MS, type RequestEnd } from "../src/histor
 import type { GpuReading } from "../src/metrics/nvidia-smi.js";
 import {
   captureLogger,
+  PAGE_DIR,
   contentLine,
   FAST,
   finalLine,
@@ -254,6 +255,7 @@ describe("the connector", () => {
           timings: { ...FAST, backoff: { ...FAST.backoff, baseMs: retryMs, capMs: retryMs } },
           random: () => 0.5,
         },
+        pageDir: PAGE_DIR,
         minReportGapMs: 0,
         runNvidiaSmi: nvidiaSmi,
       },

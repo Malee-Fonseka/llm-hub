@@ -12,6 +12,7 @@ import {
 } from "./hub/client.js";
 import { InferenceRunner } from "./inference/runner.js";
 import { LiveFeed, RecentErrors } from "./local/live.js";
+import { loadPage } from "./local/page.js";
 import { startLocalServer, type LocalServer } from "./local/server.js";
 import type { Logger } from "./log.js";
 import { GpuProbe, runNvidiaSmi, type RunNvidiaSmi } from "./metrics/nvidia-smi.js";
@@ -27,6 +28,8 @@ export const STAY_DOWN_REMINDER_MS = 60 * 60 * 1000;
 
 export interface ConnectorDeps {
   readonly log: Logger;
+  /** The folder with the built local page. */
+  readonly pageDir: string;
   /** Test hooks: short timers, deterministic jitter. */
   readonly clientOptions?: Pick<HubClientOptions, "random" | "timings">;
   readonly stayDownReminderMs?: number;
@@ -128,6 +131,7 @@ export function startConnector(config: Config, deps: ConnectorDeps): RunningConn
             }),
           }),
           charts: (days, offsetMin) => history?.charts(days, offsetMin),
+          page: loadPage(deps.pageDir, log),
           log,
         });
   dispatcher.on("inference.request", (frame) => {

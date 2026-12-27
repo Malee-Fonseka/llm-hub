@@ -87,7 +87,7 @@ Goal: a page on the PC that shows what happens right now, also without internet.
 
 - [x] **12.1 History on the PC:** the connector stores numbers about requests and GPU readings, with an end date.
 - [x] **12.2 Local server in the connector:** read-only, for this PC only, protected against other websites.
-- [ ] **12.3 The page:** live GPU, loaded models, running requests, connection and last errors; charts for tokens by
+- [x] **12.3 The page:** live GPU, loaded models, running requests, connection and last errors; charts for tokens by
       model, time to first token and GPU history.
 - [ ] **12.4 Ship it:** port on `127.0.0.1` and a volume in the Compose file, documentation, security check.
 
