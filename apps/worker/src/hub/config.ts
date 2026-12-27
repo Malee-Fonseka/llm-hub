@@ -1,4 +1,4 @@
-// NodeHub constants (CONNECTOR_PROTOCOL.md §2, §5). The connector learns the last two from hello.ack.
+// NodeHub constants (CONNECTOR_PROTOCOL.md §2, §5).
 
 /** The connector must send `hello` this long after the socket opens, or it is closed with 4408. */
 export const HELLO_TIMEOUT_MS = 10_000;
@@ -6,8 +6,8 @@ export const HELLO_TIMEOUT_MS = 10_000;
 /** Online while the last pong (or the connect, before the first ping) is younger than this. */
 export const PRESENCE_WINDOW_MS = 60_000;
 
-/** Sent in `hello.ack`. */
-export const HUB_CONFIG = { metricsIntervalMs: 30_000, maxConcurrency: 1 } as const;
+/** How often the connector reports its load. Sent in `hello.ack`. */
+export const METRICS_INTERVAL_MS = 30_000;
 
 /** The tag of the connector socket (`ctx.acceptWebSocket(ws, [CONNECTOR_TAG])`). */
 export const CONNECTOR_TAG = "connector";

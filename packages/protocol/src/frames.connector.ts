@@ -24,6 +24,8 @@ export const helloPayload = z.object({
   connectorVersion: z.string().min(1).max(64),
   engine: z.object({ name: z.literal("ollama"), version: z.string().min(1).max(64) }),
   gpu: gpuInfo.optional(),
+  /** Requests the PC can run at once; without it, one. The hub allows at most `CONCURRENCY_MAX`. */
+  maxConcurrency: z.number().int().positive().optional(),
 });
 
 export const inventoryModel = z.object({

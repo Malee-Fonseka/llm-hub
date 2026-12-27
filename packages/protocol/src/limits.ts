@@ -3,6 +3,9 @@ import { z } from "zod";
 /** Protocol version carried in every frame (`v`) and in the `X-Protocol-Version` header. */
 export const PROTOCOL_VERSION = 1;
 
+/** The most requests that may run at once, whatever the PC asks for (`hello`). */
+export const CONCURRENCY_MAX = 8;
+
 /** Largest frame either side may send, in UTF-8 bytes (CONNECTOR_PROTOCOL.md §1). Larger → 4413. */
 export const FRAME_MAX_BYTES = 1024 * 1024;
 

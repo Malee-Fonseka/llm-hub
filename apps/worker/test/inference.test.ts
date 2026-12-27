@@ -77,7 +77,11 @@ class RecordingSink implements EventSink {
 function setup(options: { sendOk?: boolean; concurrency?: number } = {}) {
   const time = new FakeTime();
   const sent: HubFrameInput[] = [];
-  const state = { connection: "conn-1" as string | undefined, sendOk: options.sendOk ?? true };
+  const state = {
+    connection: "conn-1" as string | undefined,
+    sendOk: options.sendOk ?? true,
+    concurrency: options.concurrency ?? 1,
+  };
   const logs: string[] = [];
   const ends: RequestEnd[] = [];
   const manager = new InferenceManager({
@@ -87,11 +91,11 @@ function setup(options: { sendOk?: boolean; concurrency?: number } = {}) {
       return true;
     },
     currentConnection: () => state.connection,
+    concurrency: () => state.concurrency,
     now: () => time.now,
     schedule: time.schedule,
     log: (level, msg, fields) => logs.push(JSON.stringify({ level, msg, ...fields })),
     ended: (end) => ends.push(end),
-    ...(options.concurrency === undefined ? {} : { concurrency: options.concurrency }),
   });
   const sinks = new Map<string, RecordingSink>();
   const submit = (b: EnqueueBody, paused = false) => {
@@ -411,6 +415,50 @@ describe("InferenceManager", () => {
     ]);
   });
 
+  it("runs only requests for the same model and context length together", () => {
+    const t = setup({ concurrency: 3 });
+    const running = () => t.frames("inference.request").map((f) => f.id);
+    const other = { model: "gemma3:1b" };
+    t.submit(body(0));
+    t.submit(body(1));
+    t.submit(body(2, other));
+    t.submit(body(3)); // would fit, but does not overtake
+    expect(running()).toEqual([id(0), id(1)]);
+    t.submit(body(4, { priority: "interactive", options: { maxTokens: 16, numCtx: 8192 } }));
+    t.done(0);
+    expect(running()).toHaveLength(2);
+    t.done(1);
+    expect(running().slice(2)).toEqual([id(4)]); // the chat first, alone
+    t.done(4);
+    expect(running().slice(3)).toEqual([id(2)]);
+    t.submit(body(5, other));
+    expect(running()).toHaveLength(4); // 3 is waiting before it
+    t.done(2);
+    expect(running().slice(4)).toEqual([id(3)]);
+    t.done(3);
+    expect(running().slice(5)).toEqual([id(5)]);
+  });
+
+  it("lets a waiting request go on when the one that did not fit leaves", () => {
+    const t = setup({ concurrency: 2 });
+    t.submit(body(0));
+    t.submit(body(1, { model: "gemma3:1b" }));
+    t.submit(body(2));
+    t.manager.clientCancelled(id(1));
+    expect(t.frames("inference.request").map((f) => f.id)).toEqual([id(0), id(2)]);
+  });
+
+  it("follows the number of the connector that is connected", () => {
+    const t = setup({ concurrency: 2 });
+    for (const i of [0, 1, 2, 3]) t.submit(body(i));
+    t.state.connection = undefined;
+    t.manager.connectionClosed("conn-1", true);
+    t.state.connection = "conn-2";
+    t.state.concurrency = 1;
+    t.manager.connectorReady();
+    expect(t.manager.stats).toEqual({ inFlight: 1, waiting: 1 });
+  });
+
   it("frees one place for one end, whichever comes first", () => {
     for (const cancelFirst of [true, false]) {
       const t = setup({ concurrency: 2 });
@@ -504,7 +552,9 @@ describe("PriorityQueue", () => {
     expect(q.size).toBe(3);
     expect(q.remove("a1")).toEqual({ id: "a1" });
     expect(q.remove("nope")).toBeUndefined();
+    expect(q.peek()).toEqual({ id: "i1" });
     expect(q.shift()).toEqual({ id: "i1" });
+    expect(q.peek()).toEqual({ id: "a2" });
     q.push("api", { id: "a3" });
     expect(q.drain()).toEqual([{ id: "a2" }, { id: "a3" }]);
     expect(q.size).toBe(0);

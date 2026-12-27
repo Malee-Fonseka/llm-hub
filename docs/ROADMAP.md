@@ -71,7 +71,7 @@ Goal: known behaviour when things happen at once, and more than one request at a
 
 - [x] **11.1 Tests for things that happen together:** request, cancel, pause, replaced connector, model operations,
       deleting a key.
-- [ ] **11.2 Parallel requests as a setting** that reaches the hub and Ollama from one place. Default 1.
+- [x] **11.2 Parallel requests as a setting** that reaches the hub and Ollama from one place. Default 1.
 - [ ] **11.3 Fairness and quota:** one API key cannot fill the queue; how exact the quota is, is decided and written
       down.
 - [ ] **11.4 Measure** 1, 2 and 4 requests at a time, and write down what to expect.

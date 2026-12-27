@@ -53,6 +53,7 @@ Both restart by themselves when they crash and after a reboot (§3), and keep at
 | `NODE_ID` | `my-pc` | A name for the logs |
 | `OLLAMA_URL` | `http://ollama:11434` | No change needed |
 | `MODEL_SOURCES` | (empty) | More places to download models from, besides Ollama's library and Hugging Face: hosts, separated by commas, e.g. `models.example.com,192.168.1.5:5000` |
+| `PARALLEL_REQUESTS` | `1` | Requests that the PC answers at once, 1 to 8 (§5). Ollama gets the same number |
 | `LOG_LEVEL` | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent` |
 
 A wrong setting stops the connector with a message that names it. How often it reports the load is set by the hub.
@@ -62,7 +63,7 @@ A wrong setting stops the connector with a message that names it. How often it r
 | Variable | Value | Why |
 |---|---|---|
 | `OLLAMA_MAX_LOADED_MODELS` | `1` | Two models rarely fit |
-| `OLLAMA_NUM_PARALLEL` | `1` | The hub sends one request at a time (a setting from task 11.2 on) |
+| `OLLAMA_NUM_PARALLEL` | from `.env` | `PARALLEL_REQUESTS`, so that Ollama and the connector always agree (§5) |
 | `OLLAMA_KEEP_ALIVE` | `5m` | Frees the graphics memory soon after use |
 | `OLLAMA_CONTEXT_LENGTH` | `4096` | The default; each model has its own value on the Models page |
 | `OLLAMA_FLASH_ATTENTION` | `1` | Needs less memory where the model supports it |
@@ -128,7 +129,26 @@ length can take another 8–23 s. The NVIDIA driver then prepares code for the c
 `/root/.nv/ComputeCache`. A restart of the container keeps that folder, but `docker compose down` or a new image deletes
 it. Meanwhile, waiting requests can reach the 60 s limit of the queue and fail with `queue_timeout`.
 
-## 5. Using the PC for other work
+## 5. Several requests at once
+
+By default the PC answers one request at a time and the others wait. A card with more memory can answer several:
+
+1. Set `PARALLEL_REQUESTS` in `infra/node/.env`, for example to `2`.
+2. Run `docker compose -f infra/node/docker-compose.yml up -d`. This starts Ollama and the connector again, so the next
+   first answers are slow (§4).
+3. The dashboard shows "Idle, up to 2 at once". If it does not, update the hub: an older one runs one at a time, and
+   `logs connector` says so.
+
+What to expect:
+
+- **Memory:** the model is loaded once, but each request gets a context of its own. With a context length of 4096 and 2
+  requests, Ollama reserves 8192. If that does not fit, it can move a part of the model to the processor, which is much
+  slower. **With 4 GB, stay at 1.** A smaller context length on the Models page makes room.
+- **Speed:** the requests share the card, so each one is slower than alone. Numbers follow with task 11.4.
+- **Only the same model with the same context length** runs at the same time. A request for another model waits until the
+  running ones have ended. Aliases for the same model count as the same.
+
+## 6. Using the PC for other work
 
 - **Pause** on the dashboard gives the graphics card back: new requests get `node_paused`, running ones finish, then all
   models are unloaded. This happens once per pause: a model that you load yourself in Ollama while paused stays.
@@ -137,7 +157,7 @@ it. Meanwhile, waiting requests can reach the 60 s limit of the queue and fail w
   a lower speed.
 - Long answers heat a laptop. The dashboard shows the temperature; a hot card slows itself down.
 
-## 6. Local development (everything on one computer)
+## 7. Local development (everything on one computer)
 
 1. `pnpm dev`: the Worker on `http://localhost:8787` with a local database, and the web app on `http://localhost:5173`.
    It needs `apps/worker/.dev.vars` and a user, as in the [README](../README.md#1-try-it-on-your-computer). Without the
@@ -169,7 +189,7 @@ if `smollm2:135m` is already installed. Run it after a change to downloads.
 If it stops half-way (`Ctrl+C`, or the connection breaks), run step 3 again: Ollama continues where it was. Restarting the
 Ollama container in between may throw the unfinished part away.
 
-## 7. Troubleshooting
+## 8. Troubleshooting
 
 `logs` means `docker compose -f infra/node/docker-compose.yml logs <service>`.
 

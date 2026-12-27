@@ -65,6 +65,7 @@ export async function buildHello(
     connectorVersion: CONNECTOR_VERSION,
     engine: { name: "ollama", version: version.ok ? version.version : "unknown" },
     ...gpuInfo,
+    maxConcurrency: config.parallelRequests,
   };
 }
 
@@ -105,7 +106,14 @@ export function startConnector(config: Config, deps: ConnectorDeps): RunningConn
     ...(deps.minReportGapMs === undefined ? {} : { minGapMs: deps.minReportGapMs }),
   });
   dispatcher.on("hello.ack", (frame) => {
-    reporter.start(frame.payload.config.metricsIntervalMs);
+    const { metricsIntervalMs, maxConcurrency } = frame.payload.config;
+    if (maxConcurrency < config.parallelRequests) {
+      log.warn(
+        { allowed: maxConcurrency, parallelRequests: config.parallelRequests },
+        "the hub runs fewer requests at once than PARALLEL_REQUESTS; update the hub",
+      );
+    }
+    reporter.start(metricsIntervalMs);
   });
   dispatcher.on("node.refresh", () => {
     reporter.refresh();

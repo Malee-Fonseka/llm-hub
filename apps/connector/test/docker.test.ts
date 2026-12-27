@@ -18,6 +18,13 @@ it("every image from outside is pinned by digest", () => {
   expect(new Set(dockerfile).size).toBe(1);
 });
 
+it("Ollama and the connector get the same number of requests at once", () => {
+  const compose = read("infra/node/docker-compose.yml");
+  const values = [...compose.matchAll(/^ +(?:OLLAMA_NUM_PARALLEL|PARALLEL_REQUESTS): (\S+)/gm)];
+  expect(values.map((m) => m[1])).toEqual(["${PARALLEL_REQUESTS:-1}", "${PARALLEL_REQUESTS:-1}"]);
+  expect(read("infra/node/.env.example")).toMatch(/^PARALLEL_REQUESTS=1$/m);
+});
+
 it("every container runs without special rights", () => {
   const [, services = ""] = read("infra/node/docker-compose.yml").split(
     /^services:\n|^volumes:\n/m,

@@ -129,7 +129,7 @@ llm-hub/
 |---|---|
 | `pnpm dev` | Worker (`wrangler dev`, local D1 + DO) and Vite dev server together |
 | `pnpm dev:connector` | Connector against local `wrangler dev` and local Ollama (`tsx watch`, settings in `apps/connector/.env`) |
-| `pnpm --filter @llm-hub/connector check:download` | Download check with the real Ollama, about 270 MB (LOCAL_NODE §6) |
+| `pnpm --filter @llm-hub/connector check:download` | Download check with the real Ollama, about 270 MB (LOCAL_NODE §7) |
 | `pnpm build` | Build protocol, web (into worker assets), worker, connector |
 | `pnpm typecheck` / `pnpm lint` / `pnpm test` | Quality gates (all must pass) |
 | `pnpm db:generate` | drizzle-kit: generate SQL migration from `schema.ts` |

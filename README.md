@@ -67,7 +67,8 @@ port is open at home, no domain is needed, and it works behind any router.
 One question to the API goes like this:
 
 1. The Worker checks the API key, the limits and the model.
-2. The NodeHub puts the request in its queue. The GPU answers one at a time, and chats go first.
+2. The NodeHub puts the request in its queue. Chats go first. The GPU answers one request at a time,
+   or [more with a stronger card](docs/LOCAL_NODE.md#5-several-requests-at-once).
 3. The connector asks Ollama and sends each piece of the answer back as it is written.
 4. The NodeHub turns the pieces into the OpenAI format, and the Worker passes them on unchanged.
 5. When the caller hangs up, the stop travels the same way back and the GPU is free again.
@@ -123,7 +124,7 @@ pnpm dev
 Open <http://localhost:5173>. The first login asks you to add the account to an authenticator app.
 
 The dashboard says that the PC is offline. To answer questions too, start Ollama and the connector:
-[local development](docs/LOCAL_NODE.md#6-local-development-everything-on-one-computer).
+[local development](docs/LOCAL_NODE.md#7-local-development-everything-on-one-computer).
 
 ### 2. Put it in the cloud
 

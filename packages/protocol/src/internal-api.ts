@@ -110,6 +110,8 @@ export const nodeInfo = z.object({
   protocolVersion: z.number().int().positive(),
   engine: z.object({ name: z.string().min(1).max(64), version: z.string().min(1).max(64) }),
   gpu: gpuInfo.optional(),
+  /** What the hub uses of the PC's `hello`; absent for one that was stored by an older hub. */
+  maxConcurrency: z.number().int().positive().optional(),
   connectedAt: epochMs,
 });
 export type NodeInfo = z.infer<typeof nodeInfo>;

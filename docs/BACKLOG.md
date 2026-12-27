@@ -326,13 +326,12 @@ Background: idea [05](ideas/05-concurrency-and-parallelism.md).
   same download would start twice. The same goes for the pause flag that is read before `admit`.
 
 ### 11.2 Parallel requests as a setting
-- **Today:** 1 in `HUB_CONFIG.maxConcurrency` (`hub/config.ts`) and `OLLAMA_NUM_PARALLEL` (`docker-compose.yml`).
-  `InferenceManager` takes a number already; the connector runs whatever the hub sends.
-- **Suggested:** the PC knows its card, so the setting lives there: one variable in `infra/node/.env`, used by Ollama and
-  by the connector, which tells the hub in `hello`. The hub uses it up to a fixed maximum.
-- **Protocol:** a new optional field, so older connectors still work with 1. PROTO §5 and §10.
-- **Watch out:** Ollama needs more graphics memory for each parallel request, and may use the processor instead without
-  saying so. Queue length and time limits were chosen for 1. NODE §2 and §5.
+- **As built (2026-12-26):** `PARALLEL_REQUESTS` in `infra/node/.env`, 1 to 8, default 1. Compose gives it to Ollama and to
+  the connector, `hello` takes it to the hub, `hello.ack` and `/api/node` say what the hub uses. NODE §5, PROTO §5.
+  - The hub starts requests together only for the same model and context length (ARCH §3), from Ollama's source (0.40.22,
+    `server/sched.go`): any other one makes Ollama wait for all running answers and load again.
+  - Queue length and time limits are unchanged. Tested with a simulated PC, not yet on a graphics card.
+- **For 11.4:** whether 8 waiting places and 120 s to the first token still fit with 4 at once. `pnpm load:test` still expects 1.
 
 ### 11.3 Fairness and quota
 - **Fairness (D25):** count waiting requests per key in `admit`. Refuse with 429 or 503? Decide in the plan; the message

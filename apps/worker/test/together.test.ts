@@ -31,12 +31,12 @@ const post = async (path: string, body?: unknown) => {
 };
 const state = async () => hubState.parse(await (await hub("GET", "/state")).json());
 
-/** How a request ended: the code of its refusal or failure, or "done". */
-async function outcome(requestId: string): Promise<string> {
+/** How a request ended: the code of its refusal or failure, "done", or "no end" after `/cancel`. */
+async function outcome(requestId: string, model = QWEN): Promise<string> {
   const body: EnqueueBody = {
     requestId,
     priority: "api",
-    model: QWEN,
+    model,
     messages: [{ role: "user", content: "PROMPT-TEXT" }],
     options: { maxTokens: 16, numCtx: 4096 },
     keepAlive: "5m",
@@ -50,6 +50,7 @@ async function outcome(requestId: string): Promise<string> {
     .filter((line) => line.startsWith("data: "))
     .map((line) => JSON.parse(line.slice(6)) as HubEvent);
   const ends = events.filter((e) => e.type === "done" || e.type === "error");
+  if (ends.length === 0) return "no end";
   expect(ends).toHaveLength(1);
   expect(events.at(-1)).toBe(ends[0]);
   return ends[0]?.type === "error" ? ends[0].code : "done";
@@ -218,6 +219,82 @@ describe("a new connector", () => {
     const [left] = all.filter(({ ws }) => ws.readyState === WebSocket.READY_STATE_OPEN);
     await left?.hello();
     expect((await state()).online).toBe(true);
+  });
+});
+
+describe("a PC that runs two requests at once", () => {
+  /** Sends `count` requests, one after the other; the first two run. */
+  async function busy(count: number, offer = 2) {
+    const connector = await ready(offer);
+    const ids = Array.from({ length: count }, () => crypto.randomUUID());
+    const ended: Promise<string>[] = [];
+    for (const [i, id] of ids.entries()) {
+      ended.push(outcome(id));
+      const queue = { inFlight: Math.min(i + 1, 2), waiting: Math.max(i - 1, 0) };
+      await eventually(async () => {
+        expect((await state()).queue).toEqual(queue);
+      });
+    }
+    const requests = await framesSoFar(connector);
+    expect(requests.map((f) => f.id)).toEqual(ids.slice(0, 2));
+    return { connector, ids, ended };
+  }
+  const at = (ids: string[], i: number) => ids[i] ?? "";
+
+  it("a pause lets both finish, then unloads", async () => {
+    const { connector, ids, ended } = await busy(4);
+    await post("/pause");
+    expect(await Promise.all(ended.slice(2))).toEqual(["NODE_PAUSED", "NODE_PAUSED"]);
+    finish(connector, at(ids, 1));
+    expect(await ended[1]).toBe("done");
+    expect(await framesSoFar(connector)).toEqual([]);
+    finish(connector, at(ids, 0));
+    expect(await ended[0]).toBe("done");
+    expect((await connector.next()).type).toBe("model.unload_all");
+  });
+
+  it("a cancel ends one, and the next takes its place", async () => {
+    const { connector, ids, ended } = await busy(3);
+    await post("/cancel", { requestId: at(ids, 0) });
+    expect(await framesSoFar(connector)).toMatchObject([
+      { type: "inference.cancel", id: at(ids, 0) },
+      { type: "inference.request", id: at(ids, 2) },
+    ]);
+    for (const i of [1, 2]) finish(connector, at(ids, i));
+    expect(await Promise.all(ended)).toEqual(["no end", "done", "done"]);
+  });
+
+  it("a lost connection ends both and the waiting one", async () => {
+    const { connector, ended } = await busy(3);
+    connector.ws.close(1000, "test");
+    const lost = "NODE_DISCONNECTED";
+    expect(await Promise.all(ended)).toEqual([lost, lost, lost]);
+  });
+
+  it("a new connector that offers one gets one at a time", async () => {
+    const { ids, ended } = await busy(4);
+    const next = await ready();
+    expect(await Promise.all(ended.slice(0, 2))).toEqual(Array(2).fill("NODE_DISCONNECTED"));
+    for (const i of [2, 3]) {
+      const requests = await framesSoFar(next);
+      expect(requests.map((f) => f.id)).toEqual([at(ids, i)]);
+      finish(next, at(ids, i));
+      expect(await ended[i]).toBe("done");
+    }
+  });
+
+  it("a request for another model waits for both", async () => {
+    const { connector, ids, ended } = await busy(2);
+    const other = crypto.randomUUID();
+    const last = outcome(other, "gemma3:1b");
+    finish(connector, at(ids, 0));
+    await ended[0];
+    expect((await state()).queue).toEqual({ inFlight: 1, waiting: 1 });
+    expect(await framesSoFar(connector)).toEqual([]);
+    finish(connector, at(ids, 1));
+    expect(await connector.next()).toMatchObject({ type: "inference.request", id: other });
+    finish(connector, other);
+    expect(await last).toBe("done");
   });
 });
 

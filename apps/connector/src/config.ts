@@ -1,3 +1,4 @@
+import { CONCURRENCY_MAX } from "@llm-hub/protocol";
 import { z } from "zod";
 
 /** Hosts for which a plain `ws://` hub URL is allowed (SECURITY.md §8, BACKLOG D13). */
@@ -38,6 +39,14 @@ const modelSources = z
     ),
   );
 
+const wholeNumber = { error: `must be a whole number from 1 to ${String(CONCURRENCY_MAX)}` };
+/** Requests at once. Ollama gets the same number (`docker-compose.yml`). */
+const parallelRequests = z
+  .string()
+  .regex(/^\d+$/, wholeNumber)
+  .transform(Number)
+  .pipe(z.number().min(1, wholeNumber).max(CONCURRENCY_MAX, wholeNumber));
+
 /** The connector's environment (LOCAL_NODE.md §2). */
 const envSchema = z.object({
   HUB_URL: hubUrl,
@@ -46,6 +55,7 @@ const envSchema = z.object({
   OLLAMA_URL: z.url({ protocol: /^https?$/ }).default("http://ollama:11434"),
   LOG_LEVEL: z.enum(LOG_LEVELS).default("info"),
   MODEL_SOURCES: modelSources.default([]),
+  PARALLEL_REQUESTS: parallelRequests.default(1),
 });
 
 export interface Config {
@@ -55,6 +65,7 @@ export interface Config {
   readonly ollamaUrl: string;
   readonly logLevel: LogLevel;
   readonly modelSources: readonly string[];
+  readonly parallelRequests: number;
 }
 
 export type ConfigResult =
@@ -85,6 +96,7 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): C
       ollamaUrl: e.OLLAMA_URL,
       logLevel: e.LOG_LEVEL,
       modelSources: e.MODEL_SOURCES,
+      parallelRequests: e.PARALLEL_REQUESTS,
     },
   };
 }

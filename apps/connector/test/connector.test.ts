@@ -34,11 +34,16 @@ function start(
     stayDownReminderMs?: number;
     nvidiaSmi?: () => Promise<string>;
     pongTimeoutMs?: number;
+    parallelRequests?: number;
   } = {},
 ): RunningConnector {
   const { log, lines } = captureLogger();
   logLines = lines;
-  running = startConnector(testConfig(hub.url, options.ollamaUrl ?? ollama.url), {
+  const config = {
+    ...testConfig(hub.url, options.ollamaUrl ?? ollama.url),
+    parallelRequests: options.parallelRequests ?? 1,
+  };
+  running = startConnector(config, {
     log,
     clientOptions: {
       timings: { ...FAST, pongTimeoutMs: options.pongTimeoutMs ?? FAST.pongTimeoutMs },
@@ -86,6 +91,20 @@ describe("connecting", () => {
         },
       },
     });
+  });
+
+  it("says how many requests it can run at once, and warns when the hub allows fewer", async () => {
+    const warnings = () => logLines.filter((line) => line.includes("PARALLEL_REQUESTS"));
+    for (const parallelRequests of [1, 2]) {
+      const connector = start({ parallelRequests });
+      const connection = await hub.connections.next();
+      const hello = await connection.accept(); // the hub allows one
+      expect(hello).toMatchObject({ payload: { maxConcurrency: parallelRequests } });
+      await connection.nextOf("node.metrics");
+      expect(warnings()).toHaveLength(parallelRequests - 1);
+      connector.shutdown("test");
+      await connector.done;
+    }
   });
 
   it("reports engine version unknown when Ollama is down", async () => {

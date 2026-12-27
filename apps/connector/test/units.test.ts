@@ -23,6 +23,7 @@ describe("config", () => {
         ollamaUrl: "http://ollama:11434",
         logLevel: "info",
         modelSources: [],
+        parallelRequests: 1,
       },
     });
   });
@@ -37,6 +38,23 @@ describe("config", () => {
       expect(read(bad)).toMatchObject({
         ok: false,
         problems: [expect.stringMatching(/^MODEL_SOURCES: must be host names/)],
+      });
+    }
+  });
+
+  it("reads how many requests run at once, from 1 to 8", () => {
+    const read = (PARALLEL_REQUESTS: string) => loadConfig({ ...base, PARALLEL_REQUESTS });
+    for (const [text, parallelRequests] of [
+      ["", 1],
+      ["1", 1],
+      ["8", 8],
+    ] as const) {
+      expect(read(text)).toMatchObject({ ok: true, config: { parallelRequests } });
+    }
+    for (const bad of ["0", "9", "-1", "1.5", "two", "0x2"]) {
+      expect(read(bad)).toEqual({
+        ok: false,
+        problems: ["PARALLEL_REQUESTS: must be a whole number from 1 to 8"],
       });
     }
   });

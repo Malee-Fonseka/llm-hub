@@ -4,7 +4,7 @@ import { EngineError, type EngineAdapter, type EngineChatRequest } from "../engi
 import type { Logger } from "../log.js";
 import { COALESCE_WINDOW_MS, DeltaCoalescer } from "./coalescer.js";
 
-/** The hub sends one at a time. Many more would only fill the memory of the PC. */
+/** More than the hub ever sends (`CONCURRENCY_MAX`): many more would only fill the memory of the PC. */
 export const MAX_REQUESTS = 16;
 
 export interface InferenceRunnerDeps {

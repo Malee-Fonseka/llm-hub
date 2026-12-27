@@ -1,6 +1,7 @@
 import {
   cancelBody,
   CLOSE_CODES,
+  CONCURRENCY_MAX,
   encodeHubFrame,
   enqueueBody,
   hubState,
@@ -36,7 +37,7 @@ import {
   AUDITED_CONNECTIONS_PER_MINUTE,
   CONNECTOR_TAG,
   HELLO_TIMEOUT_MS,
-  HUB_CONFIG,
+  METRICS_INTERVAL_MS,
 } from "./config.js";
 import {
   nextAlarmAt,
@@ -63,6 +64,8 @@ interface Attachment {
   readonly tokenHash: string | null;
   /** Whether it is in `audit_log`: then its end is written there, too. */
   readonly audited: boolean;
+  /** Requests that this connector may run at once, from its `hello`. */
+  readonly maxConcurrency: number;
 }
 
 /** DO storage keys (DATA_MODEL.md "Durable Object storage"). */
@@ -95,6 +98,7 @@ function attachmentOf(ws: WebSocket): Attachment {
     helloAt: null,
     tokenHash: null,
     audited: true,
+    maxConcurrency: 1,
     ...(ws.deserializeAttachment() as Partial<Attachment> | null),
   };
 }
@@ -137,6 +141,10 @@ export class NodeHub extends DurableObject<Env> {
     this.inference = new InferenceManager({
       send: (frame) => this.sendToConnector(frame),
       currentConnection: () => this.currentConnection(),
+      concurrency: () => {
+        const socket = this.currentSocket();
+        return socket === undefined ? 1 : attachmentOf(socket).maxConcurrency;
+      },
       now: () => Date.now(),
       schedule: (fn, ms) => {
         const handle = setTimeout(fn, ms);
@@ -244,6 +252,7 @@ export class NodeHub extends DurableObject<Env> {
       helloAt: null,
       tokenHash: request.headers.get(TOKEN_HASH_HEADER),
       audited,
+      maxConcurrency: 1, // until its hello
     } satisfies Attachment);
     log("info", "node.connected", { connectionId, audited });
     if (audited) this.auditEvent("node.connected", { connectionId, protocolVersion: version }, ip);
@@ -333,14 +342,17 @@ export class NodeHub extends DurableObject<Env> {
     hello: Extract<ConnectorFrame, { type: "hello" }>["payload"],
   ): Promise<void> {
     const now = Date.now();
+    const maxConcurrency = Math.min(hello.maxConcurrency ?? 1, CONCURRENCY_MAX);
     const nodeInfo: NodeInfo = {
       ...hello,
+      maxConcurrency,
       protocolVersion: PROTOCOL_VERSION,
       connectedAt: attachment.connectedAt,
     };
     await this.ctx.storage.put(KEY.nodeInfo, nodeInfo);
-    ws.serializeAttachment({ ...attachment, helloAt: now } satisfies Attachment);
-    ws.send(encodeHubFrame({ type: "hello.ack", payload: { hubTime: now, config: HUB_CONFIG } }));
+    ws.serializeAttachment({ ...attachment, helloAt: now, maxConcurrency } satisfies Attachment);
+    const config = { metricsIntervalMs: METRICS_INTERVAL_MS, maxConcurrency };
+    ws.send(encodeHubFrame({ type: "hello.ack", payload: { hubTime: now, config } }));
     await this.clearDeadline("hello");
     this.inference.connectorReady();
     await this.ops.connectionReady(attachment.connectionId);
@@ -349,6 +361,7 @@ export class NodeHub extends DurableObject<Env> {
       nodeId: hello.nodeId,
       connectorVersion: hello.connectorVersion,
       engineVersion: hello.engine.version,
+      maxConcurrency,
     });
   }
 

@@ -315,12 +315,13 @@ As built (tasks 3.2, 5.3 and 5.4):
 
 As built (task 4.2):
 - **Pause** works while the PC is offline too. New and waiting requests get 503 `node_paused`, the
-  running one finishes (at most 10 minutes), then the PC unloads all models. `unloadPending` is true
+  running ones finish (at most 10 minutes), then the PC unloads all models. `unloadPending` is true
   until it has confirmed that; pausing again repeats an unload that failed. Both calls are idempotent
   and audited (`node.pause`, `node.resume`) only when they change something.
-- `nodeInfo` is `{ nodeId, connectorVersion, protocolVersion, engine: {name, version}, gpu? }`, the last
-  known one while offline, or `null` if the PC has never connected. `connectedAt` is `null` while
-  offline. `lastSeenAt` is the last report (every 30 s while online).
+- `nodeInfo` is `{ nodeId, connectorVersion, protocolVersion, engine: {name, version}, gpu?, maxConcurrency? }`
+  (`maxConcurrency`: requests that run at once), the last known one while offline, or `null` if the PC has
+  never connected. `connectedAt` is `null` while offline. `lastSeenAt` is the last report (every 30 s while
+  online).
 - `metrics` is `{ receivedAt, gpu: {utilPct?, vramUsedMb?, vramTotalMb?, tempC?, powerW?} | null }`, and
   `null` while offline or before the first report of this connection; `loadedModels`
   (`{ name, vramMb, expiresAt? }`) is then empty, which means unknown.

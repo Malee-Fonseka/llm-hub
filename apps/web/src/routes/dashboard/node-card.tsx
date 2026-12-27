@@ -72,7 +72,7 @@ function Status({ node, now }: { node: NodeStatus; now: number }) {
           <Reading label="Temperature">
             {gpu.tempC === undefined ? NONE : `${String(Math.round(gpu.tempC))} °C`}
           </Reading>
-          <Reading label="Queue">{queueText(node.queue)}</Reading>
+          <Reading label="Queue">{queueText(node)}</Reading>
           <div className="col-span-2 lg:col-span-4">
             <dt className="text-sm text-muted-foreground">Loaded models</dt>
             <dd className="mt-1 text-sm">

@@ -34,6 +34,7 @@ export const connectorSamples: ConnectorFrameInput[] = [
       connectorVersion: "0.1.0",
       engine: { name: "ollama", version: "0.40.22" },
       gpu: { name: "NVIDIA GeForce GTX 1650", vramTotalMb: 4096 },
+      maxConcurrency: 2,
     },
   },
   {

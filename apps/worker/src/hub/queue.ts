@@ -14,6 +14,11 @@ export class PriorityQueue<T extends { readonly id: string }> {
     return this.lanes.interactive.shift() ?? this.lanes.api.shift();
   }
 
+  /** What `shift` would return, left in place. */
+  peek(): T | undefined {
+    return this.lanes.interactive[0] ?? this.lanes.api[0];
+  }
+
   /** The queued item with this id, left in place. */
   get(id: string): T | undefined {
     return (

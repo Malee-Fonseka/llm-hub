@@ -321,7 +321,7 @@ Key-value via `ctx.storage` (SQLite-backed DO). Not in D1 because it is hub-loca
 | `paused` | `true`, absent when not paused |
 | `unload` | `{ opId? }`: a pause still owes an unload; `opId` once it was sent. Deleted when confirmed or on resume |
 | `deadlines` | `{ hello?, opCleanup? }` (epoch ms): named deadlines served by the one DO alarm. A name the hub does not know is dropped |
-| `nodeInfo` | `{ nodeId, connectorVersion, protocolVersion, engine: {name, version}, connectedAt }` |
+| `nodeInfo` | `{ nodeId, connectorVersion, protocolVersion, engine: {name, version}, gpu?, maxConcurrency?, connectedAt }` |
 | `inventory` | latest `node.inventory` payload |
 | `metrics` | latest `node.metrics` payload + receivedAt |
 | `op:<opId>` | `{ opId, kind, target, status: running\|succeeded\|failed, error?: {code, message}, startedAt, finishedAt?, connectionId }` (kept 24 h after its end; `error` exactly when failed). Progress is only in memory: it changes twice a second, and each write counts against the daily limit |

@@ -83,7 +83,7 @@ Rules for every frame:
 
 | type | id | payload | When |
 |---|---|---|---|
-| `hello` | — | `{ nodeId, connectorVersion, engine: {name:"ollama", version}, gpu?: {name, vramTotalMb} }` | First frame after open (must arrive within 10 s or hub closes `4408`) |
+| `hello` | — | `{ nodeId, connectorVersion, engine: {name:"ollama", version}, gpu?: {name, vramTotalMb}, maxConcurrency? }`. `maxConcurrency`: how many requests the PC can run at once, from 1; without it, 1 | First frame after open (must arrive within 10 s or hub closes `4408`) |
 | `node.inventory` | — | `{ models: [{ name, sizeBytes, family?, parameterSize?, quantization?, contextLength?, capabilities?: string[], modifiedAt }] }` | After `hello`, and with any model op (§7) |
 | `node.metrics` | — | `{ gpu?: {utilPct?, vramUsedMb?, vramTotalMb?, tempC?, powerW?}, loaded: [{name, vramMb, expiresAt?}] }` (every GPU field optional, §8) | Every 30 s |
 | `inference.delta` | requestId | `{ content?: string, reasoning?: string }`, at least one non-empty | Per engine chunk (connector may coalesce chunks for ≤ 50 ms to reduce frames) |
@@ -96,7 +96,7 @@ Rules for every frame:
 
 | type | id | payload | When |
 |---|---|---|---|
-| `hello.ack` | — | `{ hubTime, config: { metricsIntervalMs, maxConcurrency } }` | Reply to `hello` |
+| `hello.ack` | — | `{ hubTime, config: { metricsIntervalMs, maxConcurrency } }`. `maxConcurrency`: what the hub uses of the offer, at most 8 | Reply to `hello` |
 | `inference.request` | requestId | `{ model, messages: [{role, content}] (1–200), options: {temperature?, topP?, maxTokens, stop?, seed?, presencePenalty?, frequencyPenalty?, numCtx, think?: boolean}, keepAlive: string }`. Option ranges as in API §1; `maxTokens` and `numCtx` ≤ 131,072; `stop` is an array of ≤ 4; `keepAlive` is `-1`, `0` or a number with `s`/`m`/`h` | Request dequeued |
 | `inference.cancel` | requestId | `{ reason: "client_disconnected"|"timeout"|"paused" }` | Cancel in-flight |
 | `model.pull` | opId | `{ name }` | |
@@ -273,7 +273,7 @@ stream starts, with `logged: false` (the Worker logs them, DATA_MODEL `request_l
 | 503 | `NODE_OFFLINE` | no open, hello'd, present connector (§2) |
 | 503 | `NODE_PAUSED` | `paused` in DO storage |
 | 429 | `RATE_LIMITED` | `apiKeyId` + `rpmLimit` set and the key's one-minute window is full; `retryAfterSec` = when a slot frees. Only accepted requests count |
-| 503 | `QUEUE_FULL` | 8 requests already waiting (not counting the running one); `retryAfterSec: 10` |
+| 503 | `QUEUE_FULL` | 8 requests already waiting (not counting the running ones); `retryAfterSec: 10` |
 
 The Worker turns a rejection into an `AppError` with the public code and status from API.md
 (`openai/errors.ts` `publicError`), and `Retry-After` from `retryAfterSec`. A `PROTOCOL_ERROR`
@@ -285,7 +285,8 @@ token or at the end). The same JSON shape, with the public HTTP status of its co
 `CANCELLED` 499. A `PROTOCOL_ERROR` with 502 came from the connector and becomes `engine_error`.
 `logged` is `true` when the request has a `record`: the hub writes the row, so the Worker does not.
 
-**After acceptance.** Queue: interactive before api, FIFO in each; concurrency 1. On dispatch the hub
+**After acceptance.** Queue: interactive before api, FIFO in each. As many run at once as `hello.ack` said, if they have the same
+model and `numCtx` (ARCH §3). On dispatch the hub
 emits `start { requestId, queueMs }` and sends `inference.request`; if that send fails the request
 ends with `NODE_DISCONNECTED`. Timers (`timeouts` may only shorten them; the hub uses the smaller
 of each value and its default): queue wait 60 s → `QUEUE_TIMEOUT` (retryable); dispatch → first

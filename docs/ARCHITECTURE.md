@@ -152,7 +152,7 @@ Defaults (configurable via Worker vars passed in requests, or constants in `hub/
 
 | Setting | Default |
 |---|---|
-| Concurrency | 1 |
+| Requests at once | 1, or what the PC offers in `hello` (its setting `PARALLEL_REQUESTS`), at most 8 |
 | Max queue length | 8 |
 | Max queue wait | 60 s → `QUEUE_TIMEOUT` |
 | First-token timeout | 120 s (model cold-load on a laptop) → `TIMEOUT_FIRST_TOKEN` |
@@ -164,7 +164,8 @@ Defaults (configurable via Worker vars passed in requests, or constants in `hub/
 model, 50 one after the other, 10 at once, and one at the end. With the defaults above, nine of the ten
 are answered and one gets `queue_full`. It prints counts, times and error codes only. It needs a key with a
 limit of 100 requests per minute (the default is 20), and nobody else may use the PC meanwhile. The same
-load runs in CI against the local Worker (`contract/load.test.ts`).
+load runs in CI against the local Worker (`contract/load.test.ts`). It expects one request at a time: with a higher
+`PARALLEL_REQUESTS` it reports that the queue was not filled (until task 11.4).
 
 **Free plan.** The hub's running time cannot run out: awake for a whole day it uses about 11,000 of the
 13,000 GB-s a day (128 MB × 86,400 s).
@@ -182,11 +183,16 @@ because the DO is awake while a request stream is open. Deadlines that must fire
 (`hello` timeout, cleanup of ended model operations) share the single DO alarm: keep a small map of named
 deadlines in DO storage and always set the alarm to the earliest one.
 
+**Several requests at once** (task 11.2). The number belongs to the connection and is kept with its socket. Requests run
+together only when they have **the same model and context length**: for another one Ollama waits until every running
+answer has ended and loads the model again, and the first-token timer would already run. The first waiting request that
+does not fit holds back those behind it, so each gets its turn; chats still go first.
+
 **What happens at the same time** (task 11.1). The order of two events is not fixed; this holds in every order.
 
 | Together | Result |
 |---|---|
-| Pause, and requests | At most the running request finishes; all others get `node_paused`. The unload is sent after it |
+| Pause, and requests | Running requests finish; all others get `node_paused`. The unload is sent after the last one |
 | Pause, and a model load | The load is refused, or it is sent before the unload and the connector stops it |
 | Resume right after a pause | Requests run at once. A late answer to the unload changes nothing |
 | A new connector, and requests | Running ones fail with `NODE_DISCONNECTED`; waiting ones run on the new connector |
