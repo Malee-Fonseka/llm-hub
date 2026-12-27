@@ -33,9 +33,14 @@ export function pauseProgress({ online, unloadPending, queue }: NodeStatus): str
     : "The GPU memory is freed when your PC is connected again.";
 }
 
-export function queueText({ inFlight, waiting }: NodeStatus["queue"]): string {
-  if (inFlight === 0 && waiting === 0) return "Idle";
-  return `${String(inFlight)} running, ${String(waiting)} waiting`;
+export function queueText({ queue, nodeInfo }: Pick<NodeStatus, "queue" | "nodeInfo">): string {
+  const { inFlight, waiting } = queue;
+  const limit = nodeInfo?.maxConcurrency ?? 1;
+  if (inFlight === 0 && waiting === 0) {
+    return limit === 1 ? "Idle" : `Idle, up to ${String(limit)} at once`;
+  }
+  const running = limit === 1 ? String(inFlight) : `${String(inFlight)} of ${String(limit)}`;
+  return `${running} running, ${String(waiting)} waiting`;
 }
 
 /** When the PC drops an idle model. `keep_alive -1` arrives as a time far in the future. */

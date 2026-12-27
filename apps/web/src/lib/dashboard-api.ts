@@ -23,6 +23,7 @@ const NodeSchema = z.object({
     z.object({ name: z.string(), vramMb: z.number(), expiresAt: z.number().optional() }),
   ),
   queue: z.object({ inFlight: z.number(), waiting: z.number() }),
+  nodeInfo: z.object({ maxConcurrency: z.number().optional() }).nullable(),
 });
 export type NodeStatus = z.infer<typeof NodeSchema>;
 

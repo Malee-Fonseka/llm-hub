@@ -46,10 +46,10 @@ export class SessionRepository implements SessionStore {
     return rows.length;
   }
 
-  async renew(idHash: string, newIdHash: string): Promise<boolean> {
+  async replace(idHash: string, session: NewSession): Promise<boolean> {
     const rows = await this.db
       .update(sessions)
-      .set({ idHash: newIdHash })
+      .set(row(session))
       .where(eq(sessions.idHash, idHash))
       .returning({ idHash: sessions.idHash });
     return rows.length === 1;

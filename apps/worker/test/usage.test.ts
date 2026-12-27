@@ -1,4 +1,4 @@
-import type { EnqueueBody } from "@llm-hub/protocol";
+import type { EnqueueBody, HubState } from "@llm-hub/protocol";
 import { runInDurableObject } from "cloudflare:test";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -265,6 +265,30 @@ describe("requests the hub accepted", () => {
     connector.send(frame("inference.delta", { content: "x".repeat(400) }, { id }));
     await (await answer).body?.cancel();
     await settledRows(key, 1);
+    expect(await errorOf(await ask(key.key))).toMatchObject({ code: "quota_exceeded" });
+  });
+
+  it("exceed the quota at most by what one running and four waiting requests can use", async () => {
+    const connector = await ready();
+    const key = await newApiKey({ monthlyTokenQuota: 1, rpmLimit: 100 });
+    // All pass the check, because nothing has been counted yet.
+    const answers = Array.from({ length: 5 }, () => ask(key.key));
+    await eventually(async () => {
+      const state = await (await stub().fetch("https://hub/state")).json<HubState>();
+      expect(state.queue).toEqual({ inFlight: 1, waiting: 4 });
+    });
+    expect(await errorOf(await ask(key.key))).toMatchObject({ code: "key_queue_full" });
+    for (let played = 0; played < 5; played++) {
+      const { id, payload } = await nextOf(connector, "inference.request");
+      const { numCtx, maxTokens } = payload.options as { numCtx: number; maxTokens: number };
+      const usage = { promptTokens: numCtx, completionTokens: maxTokens }; // the most there can be
+      const done = { finishReason: "length", usage, timings: { totalMs: 5 } };
+      connector.send(frame("inference.done", done, { id }));
+    }
+    for (const { status } of await Promise.all(answers)) expect(status).toBe(200);
+    await settledRows(key, 6);
+    // ARCHITECTURE §3 "Quota": 5 × (4096 + 1024).
+    expect(await usageOf(key)).toMatchObject([{ requests: 5, tokens: 25_600 }]);
     expect(await errorOf(await ask(key.key))).toMatchObject({ code: "quota_exceeded" });
   });
 

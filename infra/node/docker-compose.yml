@@ -2,6 +2,7 @@
 #   cp infra/node/.env.example infra/node/.env   # then fill it in
 #   docker compose -f infra/node/docker-compose.yml up -d --build
 # Images are pinned by digest: a tag can be moved to other content. How to update one: LOCAL_NODE.md §2.
+# The local dashboard: http://localhost:8790, on this PC only.
 # Debug only: publish Ollama on 127.0.0.1:11434 with `--profile debug`.
 name: llm-hub-node
 
@@ -17,7 +18,7 @@ services:
     restart: unless-stopped
     environment:
       OLLAMA_MAX_LOADED_MODELS: "1"
-      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_NUM_PARALLEL: ${PARALLEL_REQUESTS:-1} # from .env, like the connector's
       OLLAMA_KEEP_ALIVE: 5m
       OLLAMA_CONTEXT_LENGTH: "4096"
       OLLAMA_FLASH_ATTENTION: "1"
@@ -52,6 +53,13 @@ services:
     env_file:
       - path: .env
         required: true
+    environment:
+      # Written like Ollama's, so both always get the same number.
+      PARALLEL_REQUESTS: ${PARALLEL_REQUESTS:-1}
+      # For `local-page`. The connector answers only to `localhost:<this number>`, so it is the same everywhere.
+      LOCAL_PORT: ${LOCAL_PORT:-8790}
+      LOCAL_ADDRESS: 0.0.0.0
+    # It publishes no port: when that is taken, Docker would not start it, and the PC would be offline.
     depends_on:
       ollama:
         condition: service_healthy
@@ -61,6 +69,8 @@ services:
     read_only: true
     tmpfs:
       - /tmp
+    volumes:
+      - history:/data
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
@@ -72,6 +82,23 @@ services:
               count: all
               # `utility` makes nvidia-smi available for the GPU metrics.
               capabilities: [gpu, utility]
+    logging: *logging
+
+  # The local dashboard on 127.0.0.1 of the PC (SECURITY.md §12). A service of its own, so that a port that is taken
+  # costs only the page. LOCAL_PAGE=0 removes it.
+  local-page:
+    image: alpine/socat:1.8.0.3@sha256:beb4a68d9e4fe6b0f21ea774a0fde6c31f580dde6368939ed70100c5385b015e
+    command: TCP-LISTEN:${LOCAL_PORT:-8790},fork,reuseaddr,max-children=32 TCP:connector:${LOCAL_PORT:-8790}
+    scale: ${LOCAL_PAGE:-1}
+    restart: unless-stopped
+    ports:
+      - 127.0.0.1:${LOCAL_PORT:-8790}:${LOCAL_PORT:-8790} # never without 127.0.0.1: there is no login
+    depends_on:
+      - connector
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
     logging: *logging
 
   # `--profile debug` only: forwards 127.0.0.1:11434 on the PC to Ollama, so the main service
@@ -95,3 +122,6 @@ volumes:
   ollama:
     # Fixed name: the models stay when the project or its folder gets another name.
     name: llm-hub-ollama
+  history:
+    # Numbers of the last 30 days (LOCAL_NODE.md §2), never prompts or answers.
+    name: llm-hub-history

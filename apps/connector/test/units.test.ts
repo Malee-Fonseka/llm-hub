@@ -23,6 +23,8 @@ describe("config", () => {
         ollamaUrl: "http://ollama:11434",
         logLevel: "info",
         modelSources: [],
+        parallelRequests: 1,
+        localAddress: "127.0.0.1",
       },
     });
   });
@@ -37,6 +39,56 @@ describe("config", () => {
       expect(read(bad)).toMatchObject({
         ok: false,
         problems: [expect.stringMatching(/^MODEL_SOURCES: must be host names/)],
+      });
+    }
+  });
+
+  it("opens the local page only with a port, and for this PC unless told otherwise", () => {
+    const read = (more: Record<string, string>) => loadConfig({ ...base, ...more });
+    expect(read({})).toMatchObject({ config: { localPort: undefined, localAddress: "127.0.0.1" } });
+    expect(read({ LOCAL_PORT: "8799", LOCAL_ADDRESS: "0.0.0.0" })).toMatchObject({
+      config: { localPort: 8799, localAddress: "0.0.0.0" },
+    });
+    expect(read({ LOCAL_PAGE: "0", LOCAL_PORT: "8799" })).toMatchObject({
+      config: { localPort: undefined },
+    });
+    expect(read({ LOCAL_PAGE: "1", LOCAL_PORT: "8799" })).toMatchObject({
+      config: { localPort: 8799 },
+    });
+    expect(read({ LOCAL_PAGE: "off" })).toEqual({
+      ok: false,
+      problems: ["LOCAL_PAGE: must be 0 or 1"],
+    });
+    for (const LOCAL_PORT of ["0", "65536", "-1", "80a"]) {
+      expect(read({ LOCAL_PORT })).toEqual({
+        ok: false,
+        problems: ["LOCAL_PORT: must be a port number from 1 to 65535"],
+      });
+    }
+    expect(read({ LOCAL_ADDRESS: "192.168.1.2" })).toMatchObject({ ok: false });
+  });
+
+  it("stores a history only when it knows where", () => {
+    const read = (HISTORY_FILE?: string) => loadConfig({ ...base, HISTORY_FILE });
+    expect(read("/data/history.db")).toMatchObject({ config: { historyFile: "/data/history.db" } });
+    for (const none of [undefined, ""]) {
+      expect(read(none)).toMatchObject({ ok: true, config: { historyFile: undefined } });
+    }
+  });
+
+  it("reads how many requests run at once, from 1 to 8", () => {
+    const read = (PARALLEL_REQUESTS: string) => loadConfig({ ...base, PARALLEL_REQUESTS });
+    for (const [text, parallelRequests] of [
+      ["", 1],
+      ["1", 1],
+      ["8", 8],
+    ] as const) {
+      expect(read(text)).toMatchObject({ ok: true, config: { parallelRequests } });
+    }
+    for (const bad of ["0", "9", "-1", "1.5", "two", "0x2"]) {
+      expect(read(bad)).toEqual({
+        ok: false,
+        problems: ["PARALLEL_REQUESTS: must be a whole number from 1 to 8"],
       });
     }
   });

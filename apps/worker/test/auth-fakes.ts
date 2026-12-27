@@ -43,8 +43,10 @@ export class FakeAdmins implements AdminStore {
     if (row) this.rows.set(id, { ...row, ...p });
     return Promise.resolve();
   }
-  setPasswordHash(id: string, passwordHash: string, now: number) {
-    return this.patch(id, { passwordHash, updatedAt: now });
+  async replacePasswordHash(id: string, from: string, to: string, now: number) {
+    if (this.rows.get(id)?.passwordHash !== from) return false;
+    await this.patch(id, { passwordHash: to, updatedAt: now });
+    return true;
   }
   async setTotpSecret(id: string, totpSecretEnc: string, now: number) {
     if (this.rows.get(id)?.totpEnabled !== false) return false;
@@ -95,11 +97,9 @@ export class FakeSessions implements SessionStore {
     }
     return Promise.resolve(n);
   }
-  renew(h: string, next: string) {
-    const s = this.rows.get(h);
-    if (s === undefined) return Promise.resolve(false);
-    this.rows.delete(h);
-    this.rows.set(next, { ...s, idHash: next });
+  replace(h: string, s: SessionRecord) {
+    if (!this.rows.delete(h)) return Promise.resolve(false);
+    this.rows.set(s.idHash, s);
     return Promise.resolve(true);
   }
   async replaceAll(s: SessionRecord) {

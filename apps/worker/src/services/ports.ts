@@ -238,7 +238,8 @@ export interface AdminRecord {
 export interface AdminStore {
   findById(id: string): Promise<AdminRecord | undefined>;
   findByUsername(username: string): Promise<AdminRecord | undefined>;
-  setPasswordHash(id: string, passwordHash: string, now: number): Promise<void>;
+  /** False, and nothing changes, when `from` is not the stored hash any more. */
+  replacePasswordHash(id: string, from: string, to: string, now: number): Promise<boolean>;
   /** Stores a pending secret. False when TOTP is on: then nothing changes. */
   setTotpSecret(id: string, totpSecretEnc: string, now: number): Promise<boolean>;
   /** False when TOTP is on, or when `totpSecretEnc` is not the pending secret any more. */
@@ -265,8 +266,8 @@ export interface SessionStore {
   delete(idHash: string): Promise<void>;
   /** Returns how many were deleted. */
   deleteOthers(userId: string, keepIdHash: string): Promise<number>;
-  /** Gives a session another token in one step. False when the session is gone. */
-  renew(idHash: string, newIdHash: string): Promise<boolean>;
+  /** Puts `session` in the place of another one, in one step. False when that one is gone. */
+  replace(idHash: string, session: SessionRecord): Promise<boolean>;
   /** Deletes every session of the user and adds this one, in one step. Returns how many were deleted. */
   replaceAll(session: SessionRecord): Promise<number>;
 }
@@ -432,8 +433,11 @@ export interface ChatStore {
   turn(id: string, limit: number): Promise<ChatTurn | undefined>;
   /** Adds the owner's message and moves the chat to the top. */
   addUserMessage(message: NewUserMessage, title?: TitleChange): Promise<void>;
-  /** The same, in the place of the message `from` and everything after it. */
-  replaceFrom(from: string, message: NewUserMessage, title?: TitleChange): Promise<void>;
+  /**
+   * The same, in the place of the owner's last message `last` and its answers. False, and nothing
+   * changes, when it is not the last one any more.
+   */
+  replaceLast(last: string, message: NewUserMessage, title?: TitleChange): Promise<boolean>;
   retitle(id: string, title: TitleChange): Promise<void>;
 }
 

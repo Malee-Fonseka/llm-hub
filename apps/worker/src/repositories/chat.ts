@@ -1,4 +1,5 @@
-import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, lt, ne, notExists, sql, type SQL } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 import type { Db } from "../db/client.js";
 import { conversations, messages, presets, requestLogs } from "../db/schema.js";
 import type {
@@ -172,14 +173,63 @@ export class ChatRepository implements ChatStore {
     await this.db.batch(this.newMessage(message, title));
   }
 
-  async replaceFrom(from: string, message: NewUserMessage, title?: TitleChange): Promise<void> {
-    const { conversationId } = message;
-    await this.db.batch([
+  async replaceLast(last: string, message: NewUserMessage, title?: TitleChange): Promise<boolean> {
+    const { id, conversationId, content, createdAt } = message;
+    const added = sql`exists (select 1 from ${messages} where ${messages.id} = ${id})`;
+    const newer = alias(messages, "newer");
+    const [inserted] = await this.db.batch([
+      // Selects from the message it replaces, so it adds nothing when that is gone or not the last. The
+      // columns are in the order of the table.
+      this.db
+        .insert(messages)
+        .select(
+          this.db
+            .select({
+              id: sql`${id}`.as("id"),
+              conversationId: messages.conversationId,
+              role: messages.role,
+              content: sql`${content}`.as("content"),
+              reasoning: sql`null`.as("reasoning"),
+              model: sql`null`.as("model"),
+              status: sql`'complete'`.as("status"),
+              truncated: sql`0`.as("truncated"),
+              requestId: sql`null`.as("request_id"),
+              createdAt: sql`${createdAt}`.as("created_at"),
+            })
+            .from(messages)
+            .where(
+              and(
+                eq(messages.id, last),
+                eq(messages.conversationId, conversationId),
+                notExists(
+                  this.db
+                    .select({ id: newer.id })
+                    .from(newer)
+                    .where(
+                      and(
+                        eq(newer.conversationId, conversationId),
+                        eq(newer.role, "user"),
+                        gt(newer.id, last),
+                      ),
+                    ),
+                ),
+              ),
+            ),
+        )
+        .returning({ id: messages.id }),
       this.db
         .delete(messages)
-        .where(and(eq(messages.conversationId, conversationId), gte(messages.id, from))),
-      ...this.newMessage(message, title),
+        .where(
+          and(
+            eq(messages.conversationId, conversationId),
+            gte(messages.id, last),
+            ne(messages.id, id),
+            added,
+          ),
+        ),
+      this.touched(message, title, added),
     ]);
+    return inserted.length === 1;
   }
 
   async retitle(id: string, { from, to }: TitleChange): Promise<void> {
@@ -190,16 +240,24 @@ export class ChatRepository implements ChatStore {
   }
 
   private newMessage(message: NewUserMessage, title: TitleChange | undefined) {
-    const { conversationId, createdAt } = message;
+    return [
+      this.db.insert(messages).values({ ...message, role: "user", status: "complete" }),
+      this.touched(message, title),
+    ] as const;
+  }
+
+  /** Moves the chat to the top, and gives it the title unless it has got another one. */
+  private touched(
+    { conversationId, createdAt }: NewUserMessage,
+    title: TitleChange | undefined,
+    condition?: SQL,
+  ) {
     const renamed = title && {
       title: sql`case when ${conversations.title} = ${title.from} then ${title.to} else ${conversations.title} end`,
     };
-    return [
-      this.db.insert(messages).values({ ...message, role: "user", status: "complete" }),
-      this.db
-        .update(conversations)
-        .set({ updatedAt: createdAt, ...renamed })
-        .where(eq(conversations.id, conversationId)),
-    ] as const;
+    return this.db
+      .update(conversations)
+      .set({ updatedAt: createdAt, ...renamed })
+      .where(and(eq(conversations.id, conversationId), condition));
   }
 }

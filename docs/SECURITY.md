@@ -211,10 +211,15 @@ enumeration by timing).
 - Cookie: `__Host-session=<token>; Path=/; Secure; HttpOnly; SameSite=Strict`. No `Domain`.
 - Lifetime: absolute 7 days; idle 24 h; `last_seen_at` refreshed at most every 5 min.
 - Two stages: after password `mfa_passed=0` (only `/api/auth/totp/*`, `/api/auth/me`, logout allowed);
-  after TOTP a **new** session token is issued with `mfa_passed=1` (session fixation defense).
+  after TOTP a **new** session token is issued with `mfa_passed=1` (session fixation defense). The new session takes the
+  place of the old one in one statement: when that one has ended meanwhile, there is no new one (401).
 - A password change ends every session, in one batch, and gives this browser a new token. "Sign out other sessions" does
   the same with a check that the session still exists. So a copy of the cookie ends, too. The new token does not live
   longer than the old one. Logout deletes the row.
+- **A password change at the same time as something else:** a new hash is stored only in the place of the hash that was
+  checked. So a login that renews an old hash (§2) cannot bring back the old password, and the later of two changes gets
+  409. A login whose password was checked just before the change can still get a password-only session; without a
+  code it opens nothing.
 - As built (task 2.4): a password-only session lives **15 min** (absolute); a full one 7 days / 24 h
   idle. Logging in again deletes the browser's earlier session. An expired session is deleted when
   it is next presented; a cookie that is not 43 base64url characters is refused without a lookup.
@@ -261,7 +266,7 @@ minute (`waitUntil`).
 
 As built (task 3.3, `lib/api-key.ts`, `services/keys.ts`): the HMAC is b64url and never leaves
 `repositories/api-keys.ts`. A stored `allowed_models` that does not parse counts as "nothing allowed",
-never as "all models". Revoking a key stops new requests; running ones finish. An app
+never as "all models". Revoking a key stops new requests; accepted ones finish, waiting ones too. An app
 can be deleted only without an active key (task 9.5); its keys are then `unknown`.
 
 As built (task 3.4, `middleware/apikey-auth.ts`, `services/api-key-auth.ts`): the check covers every
@@ -400,6 +405,26 @@ largest context gives about half of that.
 - **What the cloud side can start at once is limited:** 16 requests, 20 waiting model operations, 5 unloads of
   everything, 131,072 tokens of context or answer; more is refused with `QUEUE_FULL`, or closes the connection. A report
   that the hub asks for is sent at most every 5 s.
+- **The history on the PC (task 12.1)** is not encrypted and holds no private text, but it shows when which model was used.
+  Whoever can use Docker on the PC can read it. The cloud side cannot: no command reads it.
+- **The local server (tasks 12.2 and 12.3)** has a page for this PC, and gives it the numbers of API §5. It is on by default.
+  It only reads, and there is no login, so these checks (`local/guard.ts`) decide:
+  - **Other websites:** a page in the browser can send requests to any port of its PC. A request with an `Origin` other than
+    the server's own, or with `Sec-Fetch-Site` other than `same-origin` or `none`, gets 403; other ports of this PC count as
+    other websites. There are no CORS headers, and `Cross-Origin-Resource-Policy: same-origin` keeps the browser from
+    handing out an answer. A link on another website may open the page (`/`, as a document in a tab of its own): it holds no
+    numbers, and asks for them itself.
+  - **A foreign name that points at this PC** (DNS rebinding): `Host` must be a local name with the right port, exactly once.
+    Node itself accepts two of them, or none with HTTP/1.0.
+  - **Other devices:** the port is bound to `127.0.0.1` of the PC. In Docker the service `local-page` does that and passes the
+    bytes on; only inside the network of Compose does the connector listen on all addresses. A test and CI check that
+    no service publishes a port without `127.0.0.1`. Docker on Linux needs to be 28.3.3 or newer for that (LOCAL_NODE §2).
+  - **Names from outside:** model names and error codes become text nodes or attribute values, never HTML (`page/dom.ts`),
+    and the CSP allows only the script and requests of this server.
+  - **Too much:** 8 viewers, 32 connections, 10 s to send a request.
+  - The headers of §8, without `Strict-Transport-Security`: there is no https here.
+  - **What remains:** every program and user of this PC can read the numbers, and so can another container in the same Docker
+    network. A website may find out that something answers on the port, but not what.
 - The connector implements only the frame types in CONNECTOR_PROTOCOL.md. It never executes shell
   commands from frames; model names are validated against `^[a-zA-Z0-9._:/-]{1,128}$` before use.
 
@@ -440,13 +465,18 @@ end of version 1 (task 7.1): all green; the rows about lockout, copied cookies, 
 | [x] | A new node token ends the open connection; a false PC cannot write without end or fill the log | `worker/test/node.test.ts`, `node-audit.test.ts`, `inference.test.ts`, `worker/contract/attacks.test.ts` |
 | [x] | Bodies are not read further than their limit | `worker/test/read-text.test.ts`, `worker/contract/attacks.test.ts` |
 | [x] | Leaving before the end of an answer uses the monthly quota | `worker/test/usage.test.ts`, `worker/contract/attacks.test.ts` |
+| [x] | A busy API key does not keep another one out; the quota is exceeded at most as far as ARCHITECTURE §3 says | `worker/contract/attacks.test.ts`, `worker/test/inference.test.ts`, `usage.test.ts` |
 | [x] | A copied cookie ends with a password change and with "Sign out other sessions" | `worker/test/auth-routes.test.ts` |
+| [x] | A login at the same time as a password change keeps neither the old password nor a full session | `worker/test/auth-service.test.ts`, `db.test.ts` |
 | [x] | API keys: wrong secret, revoked, expired, deleted app, malformed → identical 401 | `worker/test/apikey-auth.test.ts` |
 | [x] | No secret or content appears in logs | `test/log-guard.ts` in the Worker and the connector (§11) |
 | [x] | Headers present on SPA and API responses | `web/test/headers.test.ts`, `worker/test/http-surface.test.ts` |
 | [x] | The commands for the PC are the ones that §1.3 was written for | `protocol/test/frames.test.ts` |
 | [x] | The PC downloads only from known places, and takes a limited number of tasks | `connector/test/sources.test.ts`, `ops-queue.test.ts`, `runner.test.ts`, `metrics.test.ts`, `unload.test.ts` |
 | [x] | Images are pinned by digest, containers have no special rights | `connector/test/docker.test.ts` |
+| [x] | The history on the PC holds no private text, and trouble with its file never stops an answer | `connector/test/history.test.ts` |
+| [x] | The local server answers only this PC and its own page, only reads, and shows no private text | `connector/test/local.test.ts` |
+| [x] | Every port of the containers is open to this PC only | `connector/test/docker.test.ts`, the step "Check node compose file" of `ci.yml` |
 | [x] | No settings of an installation in the repository | `worker/contract/no-settings.test.ts` |
 | [x] | Deploy and Update run only in a private copy; new code is checked without rights and without the token | `worker/contract/workflows.test.ts` |
 | [x] | `pnpm audit` clean of high/critical | last step of `.github/workflows/ci.yml` (§13) |

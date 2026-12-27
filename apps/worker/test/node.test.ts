@@ -1,4 +1,4 @@
-import { hubState, type HubState } from "@llm-hub/protocol";
+import { hubState, type EnqueueBody, type HubState } from "@llm-hub/protocol";
 import { evictDurableObject, runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -167,6 +167,43 @@ describe("NodeHub session", () => {
     });
   });
 
+  it.each([
+    [undefined, 1],
+    [1, 1],
+    [2, 2],
+    [8, 8],
+    [100, 8],
+  ])("a PC that offers %s requests at once gets %i", async (maxConcurrency, allowed) => {
+    const connector = await connect();
+    const offer = maxConcurrency === undefined ? {} : { maxConcurrency };
+    expect(await connector.hello({ ...HELLO, ...offer })).toMatchObject({
+      payload: { config: { maxConcurrency: allowed } },
+    });
+    expect((await state()).nodeInfo).toMatchObject({ maxConcurrency: allowed });
+  });
+
+  it("still knows that number after the hub was evicted", async () => {
+    const connector = await connect();
+    await connector.hello({ ...HELLO, maxConcurrency: 2 });
+    await evictDurableObject(stub());
+    const ask = async () => {
+      const body: EnqueueBody = {
+        requestId: crypto.randomUUID(),
+        priority: "api",
+        model: "qwen3:1.7b",
+        messages: [{ role: "user", content: "PROMPT-TEXT" }],
+        options: { maxTokens: 1, numCtx: 4096 },
+        keepAlive: "5m",
+        output: { format: "events" },
+      };
+      return stub().fetch("https://hub/enqueue", { method: "POST", body: JSON.stringify(body) });
+    };
+    const answers = [await ask(), await ask(), await ask()];
+    expect((await state()).queue).toEqual({ inFlight: 2, waiting: 1 });
+    connector.ws.close(1000, "bye");
+    for (const answer of answers) expect(await answer.text()).toContain("NODE_DISCONNECTED");
+  });
+
   it("closes with 4426 for an unsupported protocol version", async () => {
     const connector = await connect({ "X-Protocol-Version": "2" });
     expect(await connector.closed).toMatchObject({ code: 4426 });
@@ -288,6 +325,7 @@ describe("NodeHub state", () => {
     expect(live.nodeInfo).toStrictEqual({
       ...HELLO,
       protocolVersion: 1,
+      maxConcurrency: 1, // it offered nothing
       connectedAt: live.nodeInfo?.connectedAt,
     });
     expect(live.nodeInfo?.connectedAt).toBeGreaterThanOrEqual(before);

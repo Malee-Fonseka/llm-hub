@@ -74,6 +74,8 @@ export function parseNvidiaSmi(output: string): GpuReading | undefined {
 /** Reads the GPU, logging a missing or broken `nvidia-smi` once rather than on every read. */
 export class GpuProbe {
   private readonly failures: FailureLog;
+  /** Gets every reading that worked. Must not throw. */
+  onReading: ((reading: GpuReading) => void) | undefined;
 
   constructor(
     private readonly run: RunNvidiaSmi,
@@ -102,6 +104,7 @@ export class GpuProbe {
       return undefined;
     }
     this.failures.ok("nvidia-smi", "nvidia-smi works again");
+    this.onReading?.(parsed);
     return parsed;
   }
 }

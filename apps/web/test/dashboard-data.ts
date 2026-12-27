@@ -12,6 +12,7 @@ export const NODE: NodeStatus = {
   },
   loadedModels: [{ name: "qwen3:1.7b", vramMb: 1628 }],
   queue: { inFlight: 0, waiting: 0 },
+  nodeInfo: { maxConcurrency: 1 },
 };
 
 /** No requests. */

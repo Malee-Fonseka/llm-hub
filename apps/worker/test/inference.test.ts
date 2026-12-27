@@ -10,6 +10,7 @@ import type { RequestEnd } from "../src/services/usage.js";
 import { RateLimiter } from "../src/lib/rate-limiter.js";
 
 const KEY = "0193b7f2-6c1e-7a3b-8c4d-1e2f3a4b5c6d";
+const OTHER_KEY = "0193b7f2-6c1e-7a3b-8c4d-1e2f3a4b5c6e";
 const ids = Array.from(
   { length: 12 },
   (_, i) => `0193b7f2-6c1e-7a3b-8c4d-${String(i).padStart(12, "0")}`,
@@ -74,10 +75,14 @@ class RecordingSink implements EventSink {
   }
 }
 
-function setup(options: { sendOk?: boolean } = {}) {
+function setup(options: { sendOk?: boolean; concurrency?: number } = {}) {
   const time = new FakeTime();
   const sent: HubFrameInput[] = [];
-  const state = { connection: "conn-1" as string | undefined, sendOk: options.sendOk ?? true };
+  const state = {
+    connection: "conn-1" as string | undefined,
+    sendOk: options.sendOk ?? true,
+    concurrency: options.concurrency ?? 1,
+  };
   const logs: string[] = [];
   const ends: RequestEnd[] = [];
   const manager = new InferenceManager({
@@ -87,6 +92,7 @@ function setup(options: { sendOk?: boolean } = {}) {
       return true;
     },
     currentConnection: () => state.connection,
+    concurrency: () => state.concurrency,
     now: () => time.now,
     schedule: time.schedule,
     log: (level, msg, fields) => logs.push(JSON.stringify({ level, msg, ...fields })),
@@ -205,6 +211,86 @@ describe("InferenceManager", () => {
     });
     t.time.advance(40_000);
     expect(t.submit(limited(2)).ok).toBe(true);
+  });
+
+  it("lets four requests of one key wait, and the others have the rest", () => {
+    const t = setup();
+    const busy = (i: number) => body(i, { apiKeyId: KEY, rpmLimit: 100 });
+    for (let i = 0; i <= 4; i++) expect(t.submit(busy(i)).ok).toBe(true);
+    const refused = {
+      ok: false,
+      status: 429,
+      rejection: {
+        code: "KEY_QUEUE_FULL",
+        message: "This API key already has 4 requests waiting",
+        retryAfterSec: 10,
+        logged: false,
+      },
+    };
+    expect(t.submit(busy(5))).toEqual(refused);
+    for (const i of [6, 7, 8]) {
+      expect(t.submit(body(i, { apiKeyId: OTHER_KEY })).ok).toBe(true);
+    }
+    expect(t.submit(body(9, { priority: "interactive" })).ok).toBe(true);
+    expect(t.manager.stats).toEqual({ inFlight: 1, waiting: 8 });
+    expect(t.submit(busy(5))).toEqual(refused); // full as well, but this says what the key can change
+    expect(t.submit(body(10, { apiKeyId: OTHER_KEY }))).toMatchObject({
+      rejection: { code: "QUEUE_FULL" },
+    });
+  });
+
+  it("gives the place back when a waiting request leaves, times out or starts", () => {
+    const t = setup();
+    const busy = (i: number) =>
+      body(i, { apiKeyId: KEY, timeouts: { queueMs: i === 2 ? 500 : 9_000 } });
+    for (let i = 0; i <= 4; i++) t.submit(busy(i));
+    const next = (i: number) => {
+      expect(t.submit(busy(i)).ok).toBe(true);
+      expect(t.submit(busy(11))).toMatchObject({ rejection: { code: "KEY_QUEUE_FULL" } });
+    };
+    t.manager.clientCancelled(id(1));
+    next(5);
+    t.time.advance(500);
+    next(6);
+    t.done(0);
+    next(7);
+  });
+
+  it("lets the keys take turns, also when one always sends more", () => {
+    const t = setup();
+    const order = () =>
+      t.frames("inference.request").map((f) => ids.indexOf("id" in f ? f.id : ""));
+    const a = (i: number) => t.submit(body(i, { apiKeyId: KEY }));
+    const b = (i: number) => t.submit(body(i, { apiKeyId: OTHER_KEY }));
+    for (const i of [0, 1, 2, 3]) a(i);
+    b(4);
+    b(5);
+    t.submit(body(6, { priority: "interactive" }));
+    t.done(0);
+    a(7);
+    for (const i of [6, 4, 1, 5, 2]) t.done(i);
+    expect(order()).toEqual([0, 6, 4, 1, 5, 2, 3]);
+  });
+
+  it("starts every request, also with other models and two at once", () => {
+    const t = setup({ concurrency: 2 });
+    const running = () =>
+      t.frames("inference.request").map((f) => ids.indexOf("id" in f ? f.id : ""));
+    const small = (i: number, apiKeyId: string) => t.submit(body(i, { apiKeyId }));
+    small(0, KEY);
+    small(1, KEY);
+    t.submit(body(2, { apiKeyId: OTHER_KEY, model: "gemma3:1b" }));
+    small(3, KEY);
+    t.done(0);
+    small(4, KEY); // the same model runs, but it is the other key's turn
+    expect(running()).toEqual([0, 1]);
+    t.done(1);
+    expect(running()).toEqual([0, 1, 2]);
+    small(5, OTHER_KEY);
+    t.done(2);
+    expect(running()).toEqual([0, 1, 2, 3, 5]);
+    t.done(3);
+    expect(running()).toEqual([0, 1, 2, 3, 5, 4]);
   });
 
   it("runs interactive requests before api ones, each lane in order", () => {
@@ -376,6 +462,104 @@ describe("InferenceManager", () => {
     }
   });
 
+  it("starts nothing on a connection that is ending", () => {
+    const t = setup({ concurrency: 2 });
+    for (const i of [0, 1, 2, 3]) t.submit(body(i));
+    expect(t.frames("inference.request")).toHaveLength(2);
+    // The socket can still count as open when the hub hears of an error on it.
+    t.manager.connectionClosed("conn-1", false);
+    expect(t.frames("inference.request")).toHaveLength(2);
+    expect(t.manager.stats).toEqual({ inFlight: 0, waiting: 0 });
+    for (const i of [0, 1, 2, 3]) {
+      expect(t.sink(i).terminals).toMatchObject([{ type: "error", code: "NODE_DISCONNECTED" }]);
+    }
+  });
+
+  it("lets two run at once, and replaces the connector of both", () => {
+    const t = setup({ concurrency: 2 });
+    for (const i of [0, 1, 2, 3]) t.submit(body(i));
+    t.delta(1, "b");
+    t.delta(0, "a");
+    t.state.connection = undefined; // the new connector has not said hello yet
+    t.manager.connectionClosed("conn-1", true);
+    expect(t.manager.stats).toEqual({ inFlight: 0, waiting: 2 });
+    t.state.connection = "conn-2";
+    t.manager.connectorReady();
+    expect(t.frames("inference.request").map((f) => f.id)).toEqual([id(0), id(1), id(2), id(3)]);
+    t.done(0); // late, from the old one
+    for (const i of [2, 3]) t.done(i);
+    expect(t.ends.map((end) => [end.body.requestId, end.terminal?.type])).toEqual([
+      [id(0), "error"],
+      [id(1), "error"],
+      [id(2), "done"],
+      [id(3), "done"],
+    ]);
+  });
+
+  it("runs only requests for the same model and context length together", () => {
+    const t = setup({ concurrency: 3 });
+    const running = () => t.frames("inference.request").map((f) => f.id);
+    const other = { model: "gemma3:1b" };
+    t.submit(body(0));
+    t.submit(body(1));
+    t.submit(body(2, other));
+    t.submit(body(3)); // would fit, but does not overtake
+    expect(running()).toEqual([id(0), id(1)]);
+    t.submit(body(4, { priority: "interactive", options: { maxTokens: 16, numCtx: 8192 } }));
+    t.done(0);
+    expect(running()).toHaveLength(2);
+    t.done(1);
+    expect(running().slice(2)).toEqual([id(4)]); // the chat first, alone
+    t.done(4);
+    expect(running().slice(3)).toEqual([id(2)]);
+    t.submit(body(5, other));
+    expect(running()).toHaveLength(4); // 3 is waiting before it
+    t.done(2);
+    expect(running().slice(4)).toEqual([id(3)]);
+    t.done(3);
+    expect(running().slice(5)).toEqual([id(5)]);
+  });
+
+  it("lets a waiting request go on when the one that did not fit leaves", () => {
+    const t = setup({ concurrency: 2 });
+    t.submit(body(0));
+    t.submit(body(1, { model: "gemma3:1b" }));
+    t.submit(body(2));
+    t.manager.clientCancelled(id(1));
+    expect(t.frames("inference.request").map((f) => f.id)).toEqual([id(0), id(2)]);
+  });
+
+  it("follows the number of the connector that is connected", () => {
+    const t = setup({ concurrency: 2 });
+    for (const i of [0, 1, 2, 3]) t.submit(body(i));
+    t.state.connection = undefined;
+    t.manager.connectionClosed("conn-1", true);
+    t.state.connection = "conn-2";
+    t.state.concurrency = 1;
+    t.manager.connectorReady();
+    expect(t.manager.stats).toEqual({ inFlight: 1, waiting: 1 });
+  });
+
+  it("frees one place for one end, whichever comes first", () => {
+    for (const cancelFirst of [true, false]) {
+      const t = setup({ concurrency: 2 });
+      for (const i of [0, 1, 2, 3]) t.submit(body(i));
+      const last = [
+        () => {
+          t.manager.clientCancelled(id(0));
+        },
+        () => {
+          t.done(0);
+        },
+      ];
+      for (const step of cancelFirst ? last : last.reverse()) step();
+      expect(t.manager.stats).toEqual({ inFlight: 2, waiting: 1 });
+      expect(t.ends).toHaveLength(1);
+      expect(t.ends[0]?.terminal?.type).toBe(cancelFirst ? undefined : "done");
+      expect(t.frames("inference.cancel")).toHaveLength(cancelFirst ? 1 : 0);
+    }
+  });
+
   it("keeps queued requests for the connector that replaced the old one", () => {
     const t = setup();
     t.submit(body(0));
@@ -449,10 +633,47 @@ describe("PriorityQueue", () => {
     expect(q.size).toBe(3);
     expect(q.remove("a1")).toEqual({ id: "a1" });
     expect(q.remove("nope")).toBeUndefined();
+    expect(q.peek()).toEqual({ id: "i1" });
     expect(q.shift()).toEqual({ id: "i1" });
+    expect(q.peek()).toEqual({ id: "a2" });
     q.push("api", { id: "a3" });
     expect(q.drain()).toEqual([{ id: "a2" }, { id: "a3" }]);
     expect(q.size).toBe(0);
+  });
+});
+
+describe("PriorityQueue turns", () => {
+  const queue = (...waiting: string[]) => {
+    const q = new PriorityQueue<{ id: string }>();
+    for (const id of waiting) q.push("api", { id }, id.charAt(0));
+    return q;
+  };
+
+  it("go round between the callers, each one's own in order", () => {
+    const q = queue("a1", "a2", "a3", "b1", "b2", "c1");
+    const order: string[] = [];
+    while (q.size > 0) {
+      const next = q.peek();
+      expect(q.shift()).toBe(next);
+      order.push(next?.id ?? "");
+    }
+    expect(order).toEqual(["a1", "b1", "c1", "a2", "b2", "a3"]);
+  });
+
+  it("are not used up by a request that leaves or by a chat", () => {
+    const q = queue("a1", "a2", "b1");
+    q.push("interactive", { id: "chat" }, "b");
+    expect(q.remove("a1")).toEqual({ id: "a1" });
+    expect([q.waitingOf("a"), q.waitingOf("b"), q.waitingOf("c")]).toEqual([1, 1, 0]);
+    expect([q.shift(), q.shift(), q.shift()].map((i) => i?.id)).toEqual(["chat", "a2", "b1"]);
+  });
+
+  it("are remembered for a caller that sends one at a time", () => {
+    const q = queue("a1", "b1", "b2");
+    expect(q.shift()?.id).toBe("a1");
+    q.push("api", { id: "a2" }, "a");
+    expect(q.shift()?.id).toBe("b1");
+    expect(q.shift()?.id).toBe("a2");
   });
 });
 

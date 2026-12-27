@@ -12,6 +12,8 @@ Base URL: `https://llm-hub.<account>.workers.dev` (local: `http://localhost:8787
 | `/node/connect` | `Authorization: Bearer <NODE_TOKEN>` | The connector (WebSocket upgrade) |
 | `/health` | none | Uptime checks |
 
+The connector has a small server of its own on the PC (§5).
+
 Every response carries `x-request-id`. All timestamps in `/api` responses are epoch ms.
 
 ---
@@ -143,6 +145,7 @@ the first error, for example when the PC is offline or a quota is used up.
 | 404 | `not_found` | invalid_request_error | Unknown `/v1` path, with a valid key (`param: null`) |
 | 413 | `request_too_large` | invalid_request_error | Body > 1 MB |
 | 429 | `rate_limited` | rate_limit_error | Key RPM exceeded (`Retry-After`) |
+| 429 | `key_queue_full` | rate_limit_error | This key already has 4 requests waiting (`Retry-After: 10`) |
 | 429 | `quota_exceeded` | rate_limit_error | Monthly token quota reached |
 | 502 | `engine_error` | server_error | Ollama failed (fixed message; the details are in Ollama's log) |
 | 502 | `node_disconnected` | server_error | Connector dropped mid-request |
@@ -159,6 +162,7 @@ lower-case API codes above in one place (`openai/errors.ts`, used by the Worker 
 |---|---|
 | `NODE_OFFLINE` / `NODE_PAUSED` / `NODE_DISCONNECTED` | `node_offline` / `node_paused` / `node_disconnected` |
 | `QUEUE_FULL` / `QUEUE_TIMEOUT` | `queue_full` / `queue_timeout` |
+| `KEY_QUEUE_FULL` | `key_queue_full` |
 | `RATE_LIMITED` | `rate_limited` |
 | `MODEL_NOT_FOUND` | `model_not_found` (the engine no longer has the model; also triggers an inventory refresh) |
 | `ENGINE_ERROR` / `ENGINE_OOM` / `PROTOCOL_ERROR` | `engine_error` |
@@ -166,7 +170,7 @@ lower-case API codes above in one place (`openai/errors.ts`, used by the Worker 
 | `CANCELLED` / `OP_FAILED` | `cancelled` (499, logged only) / `engine_error` |
 
 The error middleware sets `Retry-After` whenever the error carries `retryAfterSec` (the hub sends
-it with `RATE_LIMITED` and `QUEUE_FULL`).
+it with `RATE_LIMITED`, `KEY_QUEUE_FULL` and `QUEUE_FULL`).
 | `CANCELLED` | not sent (client is gone); logged with status `cancelled`, HTTP 499 |
 
 ### Client example (for docs/tests)
@@ -254,7 +258,8 @@ As built (tasks 3.3 and 9.5):
   revokedAt, lastUsedAt, createdAt, status }`, `status` ∈ `active`, `expired`, `revoked`. Only the
   create response also has `key`. The list adds `monthRequests` and `monthTokens` (task 4.1): the use
   in the current UTC month, as the quota check counts it. Answers that did not finish count with an estimate
-  (DATA_MODEL "Usage and metrics").
+  (DATA_MODEL "Usage and metrics"). Requests that were accepted before the quota was reached finish and count, so
+  `monthTokens` can go above it (ARCHITECTURE §3 "Quota").
 - Limits: `rpmLimit` 1–1000 (default 20); `monthlyTokenQuota` 1–1,000,000,000 or `null`; `expiresAt`
   in the future or `null`; `allowedModels` 1–50 entries or `null` (all exposed models), each a known
   model or alias. Entries a key already has stay valid after their model or alias is gone.
@@ -315,12 +320,13 @@ As built (tasks 3.2, 5.3 and 5.4):
 
 As built (task 4.2):
 - **Pause** works while the PC is offline too. New and waiting requests get 503 `node_paused`, the
-  running one finishes (at most 10 minutes), then the PC unloads all models. `unloadPending` is true
+  running ones finish (at most 10 minutes), then the PC unloads all models. `unloadPending` is true
   until it has confirmed that; pausing again repeats an unload that failed. Both calls are idempotent
   and audited (`node.pause`, `node.resume`) only when they change something.
-- `nodeInfo` is `{ nodeId, connectorVersion, protocolVersion, engine: {name, version}, gpu? }`, the last
-  known one while offline, or `null` if the PC has never connected. `connectedAt` is `null` while
-  offline. `lastSeenAt` is the last report (every 30 s while online).
+- `nodeInfo` is `{ nodeId, connectorVersion, protocolVersion, engine: {name, version}, gpu?, maxConcurrency? }`
+  (`maxConcurrency`: requests that run at once), the last known one while offline, or `null` if the PC has
+  never connected. `connectedAt` is `null` while offline. `lastSeenAt` is the last report (every 30 s while
+  online).
 - `metrics` is `{ receivedAt, gpu: {utilPct?, vramUsedMb?, vramTotalMb?, tempC?, powerW?} | null }`, and
   `null` while offline or before the first report of this connection; `loadedModels`
   (`{ name, vramMb, expiresAt? }`) is then empty, which means unknown.
@@ -409,7 +415,8 @@ As built (tasks 6.3 and 6.4):
 - The answer is stored when it ends: `complete`, `cancelled` (with the text so far) or `error`.
 - Regenerate: the old answer stays until the new one ends with some text; otherwise it is kept. It also
   answers a last message that has no answer. Edit-last: changes the chat only when the hub has accepted
-  the request, and the message gets a new id. Both → 409 `conflict` for a chat without a message.
+  the request, and the message gets a new id. Both → 409 `conflict` for a chat without a message; edit-last also
+  when the message is not the last one any more (another window).
 - Title: `New chat`, then the first words of the first message, then a title from the model after the
   first complete answer (some seconds after `done`, so read the chat again). One the owner typed stays.
 - A preset is `{ id, name, model, systemPrompt, params, createdAt, updatedAt }`; `params` as for a message
@@ -436,3 +443,58 @@ open socket.
 ## 4. Health
 
 `GET /health` → `{ "status": "ok" }`. Deliberately reveals nothing about the node.
+
+## 5. Local server on the PC
+
+Served by the **connector**, not by the cloud: the local dashboard, and the numbers for it. It is
+on `http://localhost:8790` of the PC, unless it is turned off (LOCAL_NODE §2). Only `GET`, no login, numbers and codes
+only. Who may read is in SECURITY §12. Errors look like those of `/api`:
+
+| Status | `code` | When |
+|---|---|---|
+| 400 | `invalid_request` | `/history` with other values than below |
+| 403 | `forbidden` | not opened as `localhost`, `127.0.0.1` or `[::1]` with the right port, or asked by another website |
+| 404 / 405 | `not_found` / `method_not_allowed` | |
+| 503 | `too_many_viewers` | 8 streams of `/live` are open |
+| 503 | `no_history` | there is no `HISTORY_FILE`, or it cannot be read |
+
+**`GET /`**, `/page.js` and `/page.css`: the page. It holds no numbers itself. While its tab can be seen, it reads `/live` all
+the time and `/history` every 5 minutes. Without a built page (`build:page`) they are 404.
+
+**`GET /live`**: server-sent events, one `data:` line per second. The card and Ollama are asked only while somebody watches,
+once for all. A viewer that leaves more than 256 KB unread is dropped.
+
+```json
+{
+  "at": 1798344864904,
+  "hub": { "state": "connected", "since": 1798344838966 },
+  "gpu": { "name": "…", "utilPct": 97, "vramUsedMb": 1749, "vramTotalMb": 4096, "tempC": 61, "powerW": 40 },
+  "loaded": [{ "name": "qwen3:1.7b", "vramMb": 1628, "expiresAt": 1798345164904 }],
+  "running": [{ "model": "qwen3:1.7b", "startedAt": 1798344863000, "firstTokenAt": 1798344863120, "pieces": 190 }],
+  "errors": [{ "at": 1798344830000, "source": "hub", "code": "1006", "count": 3 }]
+}
+```
+
+- `hub.state`: `connecting`, `connected`, or `replaced` (another connector took the place). Whether llm-hub is paused is not
+  known here.
+- `gpu` is null when the card cannot be read, `loaded` when Ollama does not answer; both also in the first second. Values
+  that the card does not report are left out.
+- `pieces`: parts of the answer so far, about one per token. Ollama gives the exact number only at the end.
+- `errors`: the last 10 since the start, newest first; the same one in a row is counted. `source: "request"` has an error
+  code and the `model`, `"hub"` the close code of the connection or the HTTP status.
+
+**`GET /history?days=1|7|30&offset=<minutes>`**: the numbers for the charts, from DATA_MODEL "History on the PC". `offset` is how
+far the viewer's clock is ahead of UTC (-840 to 840, 0 if left out), so that a day begins at midnight. The result is kept
+for a minute.
+
+| `days` | One step | One step of `gpu` |
+|---|---|---|
+| 1 | 1 hour | 5 minutes |
+| 7 | 6 hours | 1 hour |
+| 30 | 1 day | 6 hours |
+
+Answer: `{ from, to, stepMs, gpuStepMs, tokens, firstToken, gpu }`. The last step is the running one. `at` is the start of a
+step, and steps without numbers are left out.
+- `tokens`: `{ at, model, requests, promptTokens, completionTokens }`. `requests` counts failed and cancelled ones too.
+- `firstToken`: `{ at, typicalMs, slowestMs }`, from the request's arrival on the PC. Typical is the median.
+- `gpu`: `{ at, utilPct, vramUsedMb, vramTotalMb, tempC, powerW }`, the highest values; null when unknown.

@@ -1,4 +1,5 @@
 // Connector entry point: `pnpm dev:connector` (tsx) or `node dist/main.cjs` (Docker, task 1.8).
+import { dirname, join } from "node:path";
 import { loadConfig } from "./config.js";
 import { startConnector } from "./connector.js";
 import { createLogger } from "./log.js";
@@ -13,7 +14,9 @@ if (!loaded.ok) {
   process.exitCode = 1;
 } else {
   const log = createLogger(loaded.config.logLevel);
-  const connector = startConnector(loaded.config, { log });
+  // The same folder from `src/main.ts` and from `dist/main.cjs`.
+  const pageDir = join(dirname(process.argv[1] ?? ""), "../dist/page");
+  const connector = startConnector(loaded.config, { log, pageDir });
   const onSignal = (signal: NodeJS.Signals): void => {
     connector.shutdown(signal);
   };

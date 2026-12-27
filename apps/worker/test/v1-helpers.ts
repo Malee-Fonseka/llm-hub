@@ -7,7 +7,7 @@ import { createApp } from "../src/app.js";
 import { modelAliases, models } from "../src/db/schema.js";
 import { callV1 } from "./api-key-helpers.js";
 import { db, resetAuthTables, resetServingTables } from "./db-helpers.js";
-import { closeAll, connect, eventually, frame, type TestConnector } from "./node-helpers.js";
+import { closeAll, connect, eventually, frame, type TestConnector, HELLO } from "./node-helpers.js";
 
 // For tests of `/v1` from the HTTP request to a connector played by the test, and back.
 
@@ -44,9 +44,10 @@ export async function errorOf(res: Response) {
 
 export const stub = () => hubStub(env);
 
-export async function ready(): Promise<TestConnector> {
+/** `maxConcurrency`: how many requests the PC offers to run at once. */
+export async function ready(maxConcurrency = 1): Promise<TestConnector> {
   const connector = await connect();
-  await connector.hello();
+  await connector.hello({ ...HELLO, maxConcurrency });
   return connector;
 }
 

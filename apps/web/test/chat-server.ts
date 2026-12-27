@@ -123,6 +123,7 @@ export function setup({
         metrics: null,
         loadedModels: [],
         queue: { inFlight: 0, waiting: 0 },
+        nodeInfo: null,
       }),
     "GET /api/conversations": () => json({ pinned: [], items: [server.chat], nextCursor: null }),
     "GET /api/conversations/c1": () =>

@@ -69,7 +69,8 @@ describe("model output", () => {
   it("is shown as written when it cannot be formatted", () => {
     // React reports what the boundary caught.
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const nested = `${">".repeat(20_000)} deep`;
+    // Formatting fails from about 3,000 levels on. Many more only make the test slow.
+    const nested = `${">".repeat(10_000)} deep`;
     const { container, rerender } = render(<Markdown finished={false}>{nested}</Markdown>);
     expect(container.textContent).toBe(nested);
     rerender(<Markdown>{`${nested}er`}</Markdown>);

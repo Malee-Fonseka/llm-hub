@@ -289,8 +289,7 @@ Background: ideas [02](ideas/02-public-repo-and-own-deployment.md) and [04](idea
   - `worker/contract/workflows.test.ts` runs the scripts out of the workflow files with real Git repositories.
   - Documents, archive, comments and test data say nothing about a certain person, PC, place or installation.
 - **Seen on GitHub (2026-12-26):** Update takes over a normal change, and GitHub's own token can move `main` through the API.
-- **Still to do before the tick:** run Update once when the new version changes a workflow file. It has to stop, and the
-  merge by hand from its summary has to work.
+  It stops when the new version changes a workflow file, and the merge by hand from its summary works.
 - **Note:** GitHub's required reviewers need a public repository on the Free plan, so private copies keep the button.
 
 ### 10.7 Publish
@@ -316,34 +315,37 @@ Background: ideas [02](ideas/02-public-repo-and-own-deployment.md) and [04](idea
 Background: idea [05](ideas/05-concurrency-and-parallelism.md).
 
 ### 11.1 Tests for things that happen together
-- **Approach:** list the pairs first and mark which ones have a test. Missing or interesting: pause while a request is
-  accepted; connector replaced while two requests run; cancel at the same moment as the last token; model deleted or
-  unloaded while it answers; key deleted or changed while its request waits; two logins with the same code; two
-  downloads of one model; two edits of one chat.
-- **Found so far by reading:** `enqueue` checks and accepts a request without a pause in between, so that is safe. It
-  relies on the Durable Object only for reading the pause flag.
-- **Write them against interfaces,** so that 13.7 can run them against the Node hub.
+- **As built (2026-12-26):** the list of pairs is the table in ARCH §3; no schema or protocol change.
+  - `worker/test/together.test.ts` uses only the hub's HTTP interface and its socket, and says what holds in every order, so
+    13.7 can run it against the Node hub. Only the reset between two tests knows the Durable Object.
+  - `connector/test/together.test.ts`: delete, unload, cancel and a lost connection while the model answers.
+  - Fixed on the way: a new password hash replaces only the one that was checked; a full session only takes the place of a
+    living one; no waiting request starts on a connection that is ending; an edit does not delete a message that came later.
+- **For 11.2:** `InferenceManager` and the connector are tested with two requests at once; the hub as a whole still runs 1.
+- **For 13.4:** `OpTracker.start` reads its storage before it writes. The Durable Object lets nothing in between; on Node the
+  same download would start twice. The same goes for the pause flag that is read before `admit`.
 
 ### 11.2 Parallel requests as a setting
-- **Today:** 1 in `HUB_CONFIG.maxConcurrency` (`hub/config.ts`) and `OLLAMA_NUM_PARALLEL` (`docker-compose.yml`).
-  `InferenceManager` takes a number already; the connector runs whatever the hub sends.
-- **Suggested:** the PC knows its card, so the setting lives there: one variable in `infra/node/.env`, used by Ollama and
-  by the connector, which tells the hub in `hello`. The hub uses it up to a fixed maximum.
-- **Protocol:** a new optional field, so older connectors still work with 1. PROTO §5 and §10.
-- **Watch out:** Ollama needs more graphics memory for each parallel request, and may use the processor instead without
-  saying so. Queue length and time limits were chosen for 1. NODE §2 and §5.
+- **As built (2026-12-26):** `PARALLEL_REQUESTS` in `infra/node/.env`, 1 to 8, default 1. Compose gives it to Ollama and to
+  the connector, `hello` takes it to the hub, `hello.ack` and `/api/node` say what the hub uses. NODE §5, PROTO §5.
+  - The hub starts requests together only for the same model and context length (ARCH §3), from Ollama's source (0.40.22,
+    `server/sched.go`): any other one makes Ollama wait for all running answers and load again.
+  - Queue length and time limits are unchanged. Measured on a graphics card in 11.4.
 
 ### 11.3 Fairness and quota
-- **Fairness (D25):** count waiting requests per key in `admit`. Refuse with 429 or 503? Decide in the plan; the message
-  has to say that it is this key's share.
-- **Quota (D24):** it is checked before and counted after a request, so parallel ones can pass together. Default:
-  document how large the overrun can be. An exact quota would need a reservation in the hub.
-- **Docs:** API errors, ARCH §3.
+- **As built (2026-12-27):** ARCH §3 "Several API keys" and "Quota". No schema change.
+  - **Fairness (D25):** a key can take 4 of the 8 waiting places, then 429 `key_queue_full`: 429 and not 503, because it is the
+    key that sends too much, not the PC that is busy. The keys also take turns (`hub/queue.ts`): with places alone, a key with
+    long answers would still make another one wait longer than the 60 s of the queue.
+  - **Quota (D24):** unchanged. How far it can be exceeded is written down and tested.
+- **Not built:** a place kept free for chats. Two busy keys can fill all 8 places, and then a chat gets `queue_full`.
 
 ### 11.4 Measure
-- **Approach:** extend `pnpm load:test` with the number of parallel requests. Note tokens per second for one request and in
-  total, first token and graphics memory. It keeps the graphics card busy: ask before, and keep it short.
-- **Result:** a table in NODE §4.
+- **As built (2026-12-27):** `pnpm load:test … --parallel <n>` checks the limits for `n` at once and prints the speed. The
+  results are in NODE §5, what they mean for the limits in ARCH §3.
+- **Result:** with 4 GB and `qwen3:1.7b`, 2 at once work with a context length of 4096, 4 only with 2048. The default stays 1,
+  and so do the queue length and the time limits.
+- **Not tried:** a full queue on a real card, larger models, and cards with more memory.
 
 ---
 
@@ -352,35 +354,38 @@ Background: idea [05](ideas/05-concurrency-and-parallelism.md).
 Background: idea [07](ideas/07-local-live-dashboard.md), version A. ADR-020.
 
 ### 12.1 History on the PC
-- **Approach:** `node:sqlite`, which is part of Node, so no new dependency. Two tables: finished requests (time, model,
-  tokens, first token, total and load time, outcome) and GPU readings (highest values per 5 minutes). Kept for 30 days.
-- **Where from:** `InferenceRunner` knows each request; `GpuProbe` reads the card every 30 s already. The time to first
-  token here does not include waiting in the cloud's queue: label it so.
-- **Watch out:** the container's file system is read-only and it runs as `node`: the file needs a volume it may write to.
-  If the disk is full or the file is broken, answers must still work.
-- **Tests:** no prompt, answer or error text with private content in the file (`…-TEXT`).
+- **As built (2026-12-27):** DATA_MODEL "History on the PC". `node:sqlite`, so no new dependency; two tables.
+  - **Where from:** `InferenceRunner` reports each end, `GpuProbe` each reading. While no report to the hub read the card, the
+    recorder reads it every 30 s itself, so the history goes on without internet.
+  - **The volume is here already,** not in 12.4: the container's file system is read-only. Its folder is in the image with
+    the owner `node`, or a new volume would belong to root.
+  - `temp_store = MEMORY`: SQLite has to keep temporary data somewhere, and `/tmp` is not the same in every setup.
+- **For 12.2 and 12.3:** nothing reads the file yet; add the queries to `HistoryStore`. They block the connector while they
+  run: adding up 100,000 rows took about 35 ms.
 
 ### 12.2 Local server in the connector
-- **Approach:** Node's own `http` module. Only `GET`, no CORS headers. Answers only when `Host` is a local name with the
-  right port (protects against DNS rebinding), and refuses requests that come from another site (`Origin`,
-  `Sec-Fetch-Site`). Same security headers as the web app. `/live` as server-sent events, `/history` as JSON.
-- **Live values:** read the GPU every second only while somebody is connected; one reader for all, a limit on
-  connections.
-- **In the container** it has to listen on all addresses, because Docker forwards the port. So the `Host` check matters,
-  and the Compose file must publish it on `127.0.0.1` only.
-- **Tests:** each refusal; works while the hub cannot be reached; closes with the connector.
+- **As built (2026-12-27):** API §5, SEC §12; `apps/connector/src/local/`. Off without `LOCAL_PORT`.
+  - **Checked in a browser:** a page on another port could read nothing with `fetch`, `no-cors`, `POST`, `EventSource`, a
+    script or a frame, and a foreign name for the PC got 403.
+  - **Charts are added up in the connector's own thread:** with 200,000 requests, 30 days took about 0.4 s, 7 days under 0.1 s.
+    So a result is kept for a minute. If that is ever too slow, move it to a worker thread.
 
 ### 12.3 The page
-- **Suggested:** one small static page without a framework, charts as SVG, built into the connector's bundle. Look at the
-  colours and chart rules of the web app. No server address of the hub, token or application name on it.
-- **Shows:** connection to the cloud and since when, paused or not if the connector knows it, GPU, loaded models, running
-  requests (model, seconds, tokens so far), last errors as codes; the three charts for 1, 7 and 30 days.
+- **As built (2026-12-27):** `apps/connector/page/`, plain TypeScript without a framework, about 20 KB. `build:page` puts it into
+  `dist/page`, next to the bundle and not inside it, so that it also works with `tsx`. Not shown: whether llm-hub is paused.
+  - **Watches only while its tab can be seen,** so a forgotten tab does not keep the card busy. Without an update for 5 s it
+    connects again: a browser does not try again after a refusal.
+  - **Colours are a copy** of those in the web app; `page.test.ts` checks their contrast. Change both.
 - **Later, not now:** a pause button. The pause belongs to the hub, so it needs a protocol change.
 
 ### 12.4 Ship it
-- **Approach:** port and volume in `docker-compose.yml`, a setting to turn it off, a CI check that the port is bound to
-  `127.0.0.1`. SEC §12, NODE §2 and §7, README.
-- **Check by hand:** network cable pulled; another website open in the same browser; another device in the same network.
+- **As built (2026-12-27):** `http://localhost:8790`, on by default (D27), `LOCAL_PAGE=0` turns it off. NODE §2, SEC §12.
+  - **A service of its own has the port,** not the connector: Docker does not start a container whose port is taken, so a page
+    would have taken the PC offline. It is the image of the debug port and needs about 3 MB of memory.
+  - **Checked with the real images** and without a connection to the cloud: on, off, port taken and free again, a new
+    connector while the page is open, a foreign name, another website, and the address of the PC in the network.
+- **Still to check by hand** on an installation: a question while the page is open; network cable pulled; another device in
+  the same network.
 
 ---
 

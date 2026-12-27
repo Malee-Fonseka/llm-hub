@@ -218,7 +218,7 @@ describe("/ops", () => {
 
 describe("codes", () => {
   it("lists the 15 internal codes from PROTO §5", () => {
-    expect(INTERNAL_CODES).toHaveLength(15);
+    expect(INTERNAL_CODES).toHaveLength(16);
   });
 
   it("maps every close code in PROTO §5 to its connector action", () => {

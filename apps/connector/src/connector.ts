@@ -3,6 +3,7 @@ import { Dispatcher } from "./dispatcher.js";
 import type { EngineAdapter } from "./engine/adapter.js";
 import { OllamaAdapter } from "./engine/ollama/chat.js";
 import { fetchOllamaVersion } from "./engine/ollama/version.js";
+import { HistoryRecorder } from "./history/recorder.js";
 import {
   HubClient,
   type HelloPayload,
@@ -10,6 +11,9 @@ import {
   type HubClientOutcome,
 } from "./hub/client.js";
 import { InferenceRunner } from "./inference/runner.js";
+import { LiveFeed, RecentErrors } from "./local/live.js";
+import { loadPage } from "./local/page.js";
+import { startLocalServer, type LocalServer } from "./local/server.js";
 import type { Logger } from "./log.js";
 import { GpuProbe, runNvidiaSmi, type RunNvidiaSmi } from "./metrics/nvidia-smi.js";
 import { NodeReporter } from "./metrics/reporter.js";
@@ -24,6 +28,8 @@ export const STAY_DOWN_REMINDER_MS = 60 * 60 * 1000;
 
 export interface ConnectorDeps {
   readonly log: Logger;
+  /** The folder with the built local page. */
+  readonly pageDir: string;
   /** Test hooks: short timers, deterministic jitter. */
   readonly clientOptions?: Pick<HubClientOptions, "random" | "timings">;
   readonly stayDownReminderMs?: number;
@@ -38,6 +44,8 @@ export interface RunningConnector {
   readonly client: HubClient;
   readonly dispatcher: Dispatcher;
   readonly runner: InferenceRunner;
+  /** Undefined without `LOCAL_PORT`. */
+  readonly local: LocalServer | undefined;
   /** Resolves with the process exit code once the connector is finished. */
   readonly done: Promise<number>;
   /** SIGTERM / SIGINT: abort in-flight work, close with 1000, finish with exit code 0. */
@@ -65,6 +73,7 @@ export async function buildHello(
     connectorVersion: CONNECTOR_VERSION,
     engine: { name: "ollama", version: version.ok ? version.version : "unknown" },
     ...gpuInfo,
+    maxConcurrency: config.parallelRequests,
   };
 }
 
@@ -73,20 +82,58 @@ export function startConnector(config: Config, deps: ConnectorDeps): RunningConn
   const dispatcher = new Dispatcher(log);
   const gpu = new GpuProbe(deps.runNvidiaSmi ?? runNvidiaSmi, log);
   const engine = deps.engine ?? new OllamaAdapter(config.ollamaUrl, log);
+  const errors = new RecentErrors();
   const client = new HubClient({
     url: config.hubUrl,
     token: config.nodeToken,
     hello: () => buildHello(config, log, gpu),
     dispatcher,
     log,
+    onEnd: (code) => {
+      errors.add({ at: Date.now(), source: "hub", code: String(code) });
+    },
     ...deps.clientOptions,
   });
+
+  const history =
+    config.historyFile === undefined
+      ? undefined
+      : new HistoryRecorder({ file: config.historyFile, gpu, log });
+  gpu.onReading = (reading) => history?.reading(reading);
+  history?.start();
 
   const runner = new InferenceRunner({
     engine,
     send: (frame) => client.send(frame),
     log,
+    onEnd: (end) => {
+      history?.request(end);
+      if (/^[A-Z]/.test(end.outcome)) {
+        errors.add({ at: Date.now(), source: "request", code: end.outcome, model: end.model });
+      }
+    },
   });
+  const local =
+    config.localPort === undefined
+      ? undefined
+      : startLocalServer({
+          port: config.localPort,
+          address: config.localAddress,
+          live: new LiveFeed({
+            gpu: () => gpu.read(),
+            // The reports to the hub log it when Ollama does not answer; the page shows it.
+            loaded: () => engine.loadedModels().catch(() => null),
+            now: () => ({
+              at: Date.now(),
+              hub: client.status,
+              running: runner.running,
+              errors: errors.list,
+            }),
+          }),
+          charts: (days, offsetMin) => history?.charts(days, offsetMin),
+          page: loadPage(deps.pageDir, log),
+          log,
+        });
   dispatcher.on("inference.request", (frame) => {
     runner.handleRequest(frame);
   });
@@ -105,7 +152,14 @@ export function startConnector(config: Config, deps: ConnectorDeps): RunningConn
     ...(deps.minReportGapMs === undefined ? {} : { minGapMs: deps.minReportGapMs }),
   });
   dispatcher.on("hello.ack", (frame) => {
-    reporter.start(frame.payload.config.metricsIntervalMs);
+    const { metricsIntervalMs, maxConcurrency } = frame.payload.config;
+    if (maxConcurrency < config.parallelRequests) {
+      log.warn(
+        { allowed: maxConcurrency, parallelRequests: config.parallelRequests },
+        "the hub runs fewer requests at once than PARALLEL_REQUESTS; update the hub",
+      );
+    }
+    reporter.start(metricsIntervalMs);
   });
   dispatcher.on("node.refresh", () => {
     reporter.refresh();
@@ -146,7 +200,11 @@ export function startConnector(config: Config, deps: ConnectorDeps): RunningConn
   let reminder: NodeJS.Timeout | undefined;
   let finish: ((code: number) => void) | undefined;
   const done = new Promise<number>((resolve) => {
-    finish = resolve;
+    finish = (code) => {
+      local?.close();
+      history?.stop();
+      resolve(code);
+    };
   });
 
   const exitCodeFor = (outcome: HubClientOutcome): number | undefined => {
@@ -183,6 +241,7 @@ export function startConnector(config: Config, deps: ConnectorDeps): RunningConn
     client,
     dispatcher,
     runner,
+    local,
     done,
     shutdown(signal: string) {
       log.info({ signal }, "shutting down");

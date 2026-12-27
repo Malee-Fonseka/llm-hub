@@ -55,7 +55,7 @@ Goal: strangers may read the code and use it, and nothing in it belongs to one p
 - [x] **10.4 No installation's settings in the repository:** `database_id`, names, addresses.
 - [x] **10.5 Documentation for strangers:** licence, README, how to report a security problem, how to contribute;
       nothing that assumes a certain PC.
-- [ ] **10.6 Private copies:** Deploy works only in a private repository; an Update button takes over new versions
+- [x] **10.6 Private copies:** Deploy works only in a private repository; an Update button takes over new versions
       safely; nothing about a certain installation in any file; a guide. Tried once after 10.7.
 - [x] **10.7 Publish:** a new repository with one commit, everything checked again, workflows safe for strangers' pull
       requests, repository settings, then public.
@@ -69,12 +69,12 @@ version with two buttons; the public repository holds no secret, no personal dat
 
 Goal: known behaviour when things happen at once, and more than one request at a time for those whose card can do it.
 
-- [ ] **11.1 Tests for things that happen together:** request, cancel, pause, replaced connector, model operations,
+- [x] **11.1 Tests for things that happen together:** request, cancel, pause, replaced connector, model operations,
       deleting a key.
-- [ ] **11.2 Parallel requests as a setting** that reaches the hub and Ollama from one place. Default 1.
-- [ ] **11.3 Fairness and quota:** one API key cannot fill the queue; how exact the quota is, is decided and written
+- [x] **11.2 Parallel requests as a setting** that reaches the hub and Ollama from one place. Default 1.
+- [x] **11.3 Fairness and quota:** one API key cannot fill the queue; how exact the quota is, is decided and written
       down.
-- [ ] **11.4 Measure** 1, 2 and 4 requests at a time, and write down what to expect.
+- [x] **11.4 Measure** 1, 2 and 4 requests at a time, and write down what to expect.
 
 **Acceptance:** with the setting at 2, two answers stream at the same time, and pause, cancel and disconnect still
 behave as documented; one busy key does not stop another.
@@ -85,11 +85,11 @@ behave as documented; one busy key does not stop another.
 
 Goal: a page on the PC that shows what happens right now, also without internet.
 
-- [ ] **12.1 History on the PC:** the connector stores numbers about requests and GPU readings, with an end date.
-- [ ] **12.2 Local server in the connector:** read-only, for this PC only, protected against other websites.
-- [ ] **12.3 The page:** live GPU, loaded models, running requests, connection and last errors; charts for tokens by
+- [x] **12.1 History on the PC:** the connector stores numbers about requests and GPU readings, with an end date.
+- [x] **12.2 Local server in the connector:** read-only, for this PC only, protected against other websites.
+- [x] **12.3 The page:** live GPU, loaded models, running requests, connection and last errors; charts for tokens by
       model, time to first token and GPU history.
-- [ ] **12.4 Ship it:** port on `127.0.0.1` and a volume in the Compose file, documentation, security check.
+- [x] **12.4 Ship it:** port on `127.0.0.1` and a volume in the Compose file, documentation, security check.
 
 **Acceptance:** the page updates every second without a request to Cloudflare; it works with the network cable
 pulled; no prompt or answer is on it or in its files; another website cannot read it.

@@ -192,7 +192,9 @@ export class AuthService {
     }
     if (check.needsRehash) {
       const hash = await this.deps.crypto.hashPassword(password);
-      await this.deps.admins.setPasswordHash(admin.id, hash, this.deps.clock.now());
+      // Only the hash that was checked: the password may have been changed in the meantime.
+      const now = this.deps.clock.now();
+      await this.deps.admins.replacePasswordHash(admin.id, admin.passwordHash, hash, now);
     }
     if (previous !== undefined) await this.deps.sessions.revoke(previous.idHash);
     const issued = await this.deps.sessions.create({
@@ -400,7 +402,9 @@ export class AuthService {
     }
     const hash = await this.deps.crypto.hashPassword(newPassword);
     const now = this.deps.clock.now();
-    await this.deps.admins.setPasswordHash(admin.id, hash, now);
+    if (!(await this.deps.admins.replacePasswordHash(admin.id, admin.passwordHash, hash, now))) {
+      throw conflict("The password was changed at the same time: try again");
+    }
     const issued = await this.deps.sessions.replaceAll(session);
     await this.attemptSucceeded(attempt, {
       action: "auth.password_changed",
@@ -437,8 +441,10 @@ export class AuthService {
     { ip, userAgent }: RequestInfo,
   ): Promise<FullLogin> {
     const full = { userId: admin.id, mfaPassed: true, ip, userAgent };
+    const issued = await this.deps.sessions.rotate(session, full);
+    if (issued === undefined) throw notLoggedIn();
     return {
-      ...(await this.deps.sessions.rotate(session, full)),
+      ...issued,
       knownBrowser: await issueKnownBrowser(this.browserDeps, admin, this.deps.clock.now()),
     };
   }

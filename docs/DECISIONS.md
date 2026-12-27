@@ -20,7 +20,7 @@ single-user app on Cloudflare. ADR-016 and later are for version 2, a product th
 | 008 Normalized events, OpenAI outside | Accepted | |
 | 009 One admin, password and TOTP | Accepted | Per installation. The iteration count is a limit of Cloudflare only |
 | 010 No Claude subscription login | Accepted | Cloud models are parked (ROADMAP) |
-| 011 Queue and limits in the hub | Accepted | Concurrency 1 is a default |
+| 011 Queue and limits in the hub | Accepted | Concurrency 1 is a default; a setting on the PC since task 11.2 |
 | 012 Ports and adapters | Amended by 017 | The layering. The AWS mapping (Lambda, Postgres) is dropped |
 | 013 No agents, tools, RAG | Accepted | |
 | 014 Small models, shared PC | Amended by 016 | Defaults for a 4 GB card, not limits of the product |

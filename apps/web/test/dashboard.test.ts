@@ -99,8 +99,18 @@ describe("the PC's texts", () => {
     expect(memoryText(undefined, 4096)).toBe(NONE);
     expect(memoryText(2048)).toBe("2.0 GB");
     expect(memoryText(0, 4096)).toBe("0.0 GB of 4.0 GB");
-    expect(queueText({ inFlight: 0, waiting: 0 })).toBe("Idle");
-    expect(queueText({ inFlight: 1, waiting: 2 })).toBe("1 running, 2 waiting");
+  });
+
+  it("says what the queue does, and how many can run when it is more than one", () => {
+    const idle = { inFlight: 0, waiting: 0 };
+    const busy = { inFlight: 1, waiting: 2 };
+    for (const nodeInfo of [null, {}, { maxConcurrency: 1 }]) {
+      expect(queueText({ queue: idle, nodeInfo })).toBe("Idle");
+      expect(queueText({ queue: busy, nodeInfo })).toBe("1 running, 2 waiting");
+    }
+    const nodeInfo = { maxConcurrency: 2 };
+    expect(queueText({ queue: idle, nodeInfo })).toBe("Idle, up to 2 at once");
+    expect(queueText({ queue: busy, nodeInfo })).toBe("1 of 2 running, 2 waiting");
   });
 });
 

@@ -13,9 +13,9 @@ import type { RequestEnd } from "../services/usage.js";
 import {
   ANSWER_MAX_BYTES,
   DEFAULT_TIMEOUTS,
-  HUB_CONFIG,
   KEEP_ALIVE_MS,
   MAX_WAITING,
+  MAX_WAITING_PER_KEY,
   QUEUE_FULL_RETRY_AFTER_SEC,
 } from "./config.js";
 import { PriorityQueue } from "./queue.js";
@@ -38,14 +38,15 @@ export interface InferenceDeps {
   send(frame: HubFrameInput): boolean;
   /** The id of the open, hello'd and present connector connection, or undefined when offline. */
   currentConnection(): string | undefined;
+  /** Requests that the current connector may run at once. */
+  concurrency(): number;
   now(): number;
   /** Runs `fn` after `ms`; returns a function that cancels it. */
   schedule(fn: () => void, ms: number): () => void;
   log(level: LogLevel, msg: string, fields?: LogFields): void;
   /** Called once for every accepted request, after its stream was closed. */
   ended(end: RequestEnd): void;
-  /** Defaults: `HUB_CONFIG.maxConcurrency`, `MAX_WAITING`. */
-  concurrency?: number;
+  /** Default: `MAX_WAITING`. */
   maxWaiting?: number;
 }
 
@@ -120,11 +121,9 @@ export class InferenceManager {
   private readonly limiter = new RateLimiter();
   /** Cancelled ids that were not queued or running: the cancel may overtake its request. */
   private readonly earlyCancels = new Set<string>();
-  private readonly concurrency: number;
   private readonly maxWaiting: number;
 
   constructor(private readonly deps: InferenceDeps) {
-    this.concurrency = deps.concurrency ?? HUB_CONFIG.maxConcurrency;
     this.maxWaiting = deps.maxWaiting ?? MAX_WAITING;
   }
 
@@ -146,6 +145,10 @@ export class InferenceManager {
       if (!check.ok) {
         return reject(429, "RATE_LIMITED", "Rate limit exceeded", check.retryAfterSec);
       }
+    }
+    if (body.apiKeyId !== undefined && this.queue.waitingOf(body.apiKeyId) >= MAX_WAITING_PER_KEY) {
+      const message = `This API key already has ${String(MAX_WAITING_PER_KEY)} requests waiting`;
+      return reject(429, "KEY_QUEUE_FULL", message, QUEUE_FULL_RETRY_AFTER_SEC);
     }
     if (this.queue.size >= this.maxWaiting) {
       return reject(503, "QUEUE_FULL", "The queue is full", QUEUE_FULL_RETRY_AFTER_SEC);
@@ -173,7 +176,7 @@ export class InferenceManager {
       this.finish(job, undefined);
       return;
     }
-    this.queue.push(body.priority, job);
+    this.queue.push(body.priority, job, body.apiKeyId);
     this.setTimer(job, "queue", job.timeouts.queueMs, () => {
       this.finish(job, errorEvent("QUEUE_TIMEOUT", "Timed out waiting in the queue", true));
     });
@@ -287,11 +290,12 @@ export class InferenceManager {
    * `hello`, still bounded by the queue timer.
    */
   connectionClosed(connection: string, replaced: boolean): void {
-    for (const job of [...this.running.values()]) {
-      if (job.connection === connection) this.finish(job, this.disconnected());
-    }
+    // The waiting ones first: the end of a running one starts the next.
     if (!replaced) {
       for (const job of this.queue.drain()) this.finish(job, this.disconnected());
+    }
+    for (const job of [...this.running.values()]) {
+      if (job.connection === connection) this.finish(job, this.disconnected());
     }
   }
 
@@ -308,13 +312,25 @@ export class InferenceManager {
   }
 
   private dispatch(): void {
-    while (this.running.size < this.concurrency) {
+    while (this.running.size < this.deps.concurrency()) {
       const connection = this.deps.currentConnection();
       if (connection === undefined) return;
-      const job = this.queue.shift();
-      if (job === undefined) return;
-      this.start(job, connection);
+      const next = this.queue.peek();
+      if (next === undefined || !this.fitsRunning(next)) return;
+      this.queue.shift();
+      this.start(next, connection);
     }
+  }
+
+  /**
+   * Whether the PC can run it next to what it runs now. For another model or context length Ollama waits
+   * until every answer has ended and loads again, while the first-token timer would already run. So the
+   * hub waits instead, and only the queue's order counts: a request for another model gets its turn.
+   */
+  private fitsRunning({ body }: Job): boolean {
+    return [...this.running.values()].every(
+      (job) => job.body.model === body.model && job.body.options.numCtx === body.options.numCtx,
+    );
   }
 
   private start(job: Job, connection: string): void {

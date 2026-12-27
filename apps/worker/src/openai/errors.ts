@@ -47,6 +47,7 @@ const PUBLIC_ERRORS: Readonly<Record<InternalCode, PublicError>> = {
   NODE_PAUSED: { httpStatus: 503, code: "node_paused" },
   NODE_DISCONNECTED: { httpStatus: 502, code: "node_disconnected" },
   QUEUE_FULL: { httpStatus: 503, code: "queue_full" },
+  KEY_QUEUE_FULL: { httpStatus: 429, code: "key_queue_full" },
   QUEUE_TIMEOUT: { httpStatus: 503, code: "queue_timeout" },
   RATE_LIMITED: { httpStatus: 429, code: "rate_limited" },
   MODEL_NOT_FOUND: { httpStatus: 404, code: "model_not_found" },

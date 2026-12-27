@@ -10,3 +10,4 @@
 !packages/protocol/src/**
 !apps/connector/package.json
 !apps/connector/src/**
+!apps/connector/page/**

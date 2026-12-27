@@ -365,6 +365,62 @@ describe("known browsers", () => {
   });
 });
 
+describe("at the same time as a password change", () => {
+  const NEXT = "another-long-password-456";
+
+  /** Stores another password while the next one is being hashed, which takes the longest. */
+  async function changedMeanwhile() {
+    const next = await hashPassword(NEXT);
+    const real = h.crypto.hashPassword.bind(h.crypto);
+    h.crypto.hashPassword = async (password) => {
+      h.crypto.hashPassword = real;
+      const stored = (await h.admins.findById("admin-1"))?.passwordHash ?? "";
+      expect(await h.admins.replacePasswordHash("admin-1", stored, next, 1)).toBe(true);
+      return real(password);
+    };
+    return next;
+  }
+
+  it("a login never brings the old password back", async () => {
+    h.admins.add(admin(await hashPassword(PASSWORD, 10_000))); // so the login stores a new hash
+    const next = await changedMeanwhile();
+    await h.auth.login("owner", PASSWORD, req());
+    expect((await h.admins.findById("admin-1"))?.passwordHash).toBe(next);
+    expect((await errorOf(h.auth.login("owner", PASSWORD, req()))).code).toBe(
+      "invalid_credentials",
+    );
+    expect((await h.auth.login("owner", NEXT, req())).session).toBeDefined();
+  });
+
+  it("another change is refused, and ends no session", async () => {
+    const { confirmed } = await enrolled();
+    const next = await changedMeanwhile();
+    const late = h.auth.changePassword(confirmed.session, PASSWORD, "a-third-password-789", req());
+    expect((await errorOf(late)).code).toBe("conflict");
+    expect((await h.admins.findById("admin-1"))?.passwordHash).toBe(next);
+    expect(await h.sessions.authenticate(confirmed.token)).toBeDefined();
+    expect(h.audit.actions()).not.toContain("auth.password_changed");
+  });
+
+  type Owner = Awaited<ReturnType<typeof enrolled>>["confirmed"];
+  it.each<[string, (owner: Owner) => Promise<unknown>]>([
+    ["a password change", ({ session }) => h.auth.changePassword(session, PASSWORD, NEXT, req())],
+    ["a logout of all others", ({ session }) => h.auth.revokeOtherSessions(session, req())],
+  ])("a second factor gives no session after %s", async (_what, end) => {
+    const { confirmed } = await enrolled();
+    const other = await h.auth.login("owner", PASSWORD, req());
+    const use = h.recovery.use.bind(h.recovery);
+    h.recovery.use = async (...args) => {
+      await end(confirmed);
+      return use(...args);
+    };
+    const [recoveryCode = ""] = confirmed.recoveryCodes;
+    const late = h.auth.verifySecondFactor(other.session, { recoveryCode }, req());
+    expect((await errorOf(late)).code).toBe("unauthenticated");
+    expect(h.sessionStore.rows.size).toBe(1); // the one of the browser that did it
+  });
+});
+
 describe("account", () => {
   it("reports me for a stage-1 and a full session", async () => {
     const login = await h.auth.login("owner", PASSWORD, req());

@@ -8,6 +8,7 @@ import {
 } from "../src/engine/adapter.js";
 import { DeltaCoalescer } from "../src/inference/coalescer.js";
 import { InferenceRunner, MAX_REQUESTS } from "../src/inference/runner.js";
+import type { RequestEnd } from "../src/history/store.js";
 import { captureLogger } from "./helpers.js";
 
 const ID = "0193b7f2-6c1e-7a3b-8c4d-1e2f3a4b5c6d";
@@ -93,6 +94,7 @@ function setup(sendResult = true) {
   const sent: ConnectorFrameInput[] = [];
   const { log, lines } = captureLogger();
   let now = 1_000;
+  const ends: RequestEnd[] = [];
   const runner = new InferenceRunner({
     engine,
     send: (frame) => {
@@ -100,12 +102,14 @@ function setup(sendResult = true) {
       return sendResult;
     },
     log,
+    onEnd: (end) => ends.push(end),
     coalesceMs: 20,
     now: () => now,
   });
   return {
     engine,
     sent,
+    ends,
     lines,
     runner,
     advance: (ms: number) => {
@@ -125,6 +129,45 @@ afterEach(() => {
 });
 
 describe("InferenceRunner", () => {
+  it("reports each end once, with the time to the first token", async () => {
+    const { engine, ends, runner, advance } = setup();
+    runner.handleRequest(request());
+    advance(300);
+    engine.push({ type: "delta", reasoning: "THOUGHT-TEXT" });
+    await vi.waitFor(() => {
+      expect(engine.signals).toHaveLength(1);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    advance(200);
+    engine.push({ type: "delta", content: "ANSWER-TEXT" });
+    engine.push(done);
+    await vi.waitFor(() => {
+      expect(ends).toHaveLength(1);
+    });
+    runner.handleCancel(cancel());
+    runner.abortAll();
+    expect(ends).toEqual([
+      {
+        model: "qwen3:1.7b",
+        outcome: "stop",
+        promptTokens: 5,
+        completionTokens: 2,
+        firstTokenMs: 300,
+        totalMs: 500,
+        loadMs: null,
+      },
+    ]);
+  });
+
+  it("reports a request whose answer could not be sent as disconnected", async () => {
+    const { engine, ends, runner } = setup(false);
+    runner.handleRequest(request());
+    engine.push({ type: "delta", content: "ANSWER-TEXT" });
+    await vi.waitFor(() => {
+      expect(ends).toMatchObject([{ outcome: "disconnected", completionTokens: null }]);
+    });
+  });
+
   it("refuses more requests than a hub ever sends at once", () => {
     const { engine, sent, runner } = setup();
     const id = (n: number) => `0193b7f2-6c1e-7a3b-8c4d-${String(n).padStart(12, "0")}`;

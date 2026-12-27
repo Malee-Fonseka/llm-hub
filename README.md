@@ -7,8 +7,8 @@ The PC runs the models on its graphics card. A web app on Cloudflare's free plan
 it has the login, the API keys, the chat and the usage numbers. You deploy your own copy; there is no shared service
 and no account with us.
 
-> **Status:** version 1 is finished and works on Cloudflare. Version 2 is in progress: a smaller web app, a live
-> dashboard on the PC, and a container for AWS, Azure and GCP. See the [roadmap](docs/ROADMAP.md).
+> **Status:** version 1 is finished and works on Cloudflare. Version 2 is in progress: the web app
+> is smaller now, and the PC has a page of its own. Next is a container for AWS, Azure and GCP. See the [roadmap](docs/ROADMAP.md).
 
 ![The dashboard: the PC is online, with today's numbers and the requests per day](docs/images/dashboard.png)
 
@@ -19,6 +19,7 @@ and no account with us.
 - **Models:** download, load, delete and expose the models on the PC, from the browser.
 - **Chat:** saved chats with your models, and presets for their instructions and settings.
 - **Pause:** one button gives the GPU back for other work.
+- **Page on the PC:** what it is doing right now, and charts for up to 30 days. It also works without internet.
 
 ## Is it for you?
 
@@ -67,7 +68,8 @@ port is open at home, no domain is needed, and it works behind any router.
 One question to the API goes like this:
 
 1. The Worker checks the API key, the limits and the model.
-2. The NodeHub puts the request in its queue. The GPU answers one at a time, and chats go first.
+2. The NodeHub puts the request in its queue. Chats go first. The GPU answers one request at a time,
+   or [more with a stronger card](docs/LOCAL_NODE.md#5-several-requests-at-once).
 3. The connector asks Ollama and sends each piece of the answer back as it is written.
 4. The NodeHub turns the pieces into the OpenAI format, and the Worker passes them on unchanged.
 5. When the caller hangs up, the stop travels the same way back and the GPU is free again.
@@ -123,7 +125,7 @@ pnpm dev
 Open <http://localhost:5173>. The first login asks you to add the account to an authenticator app.
 
 The dashboard says that the PC is offline. To answer questions too, start Ollama and the connector:
-[local development](docs/LOCAL_NODE.md#6-local-development-everything-on-one-computer).
+[local development](docs/LOCAL_NODE.md#7-local-development-everything-on-one-computer).
 
 ### 2. Put it in the cloud
 
@@ -185,6 +187,10 @@ neither Node.js nor pnpm.
    alias `chat-default` for it.
 5. Try it in the chat. The very first answer can take more than a minute, later ones start within seconds. For the API,
    create an application and a key on the Apps page.
+6. On the PC itself, open `http://localhost:8790`. This page shows every second what the PC is doing, and never a question or
+   an answer. Other devices cannot open it. [Turn it off or change the port](docs/LOCAL_NODE.md#the-page-on-the-pc).
+
+![The page on the PC: connection, graphics card, running requests, and charts for the last 24 hours](docs/images/local-page.png)
 
 Each model has its own licence, which is not the one of llm-hub. Read it on the model's page in the
 [Ollama library](https://ollama.com/library) before you use it for more than trying.

@@ -37,7 +37,7 @@ export class FakeNode {
   }
 
   /** Connects and waits until the hub has accepted the login. */
-  static async connect(baseUrl: URL, token: string): Promise<FakeNode> {
+  static async connect(baseUrl: URL, token: string, maxConcurrency = 1): Promise<FakeNode> {
     const url = new URL("/node/connect", baseUrl);
     url.protocol = "ws:";
     // `closeTimeout` is in ws 8.23 but not in @types/ws yet.
@@ -48,7 +48,7 @@ export class FakeNode {
     const ws = new WebSocket(url.href, options);
     const node = new FakeNode(ws);
     await once(ws, "open");
-    node.send("hello", HELLO);
+    node.send("hello", { ...HELLO, maxConcurrency });
     await node.next("hello.ack");
     return node;
   }

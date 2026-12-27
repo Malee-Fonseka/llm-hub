@@ -1,3 +1,4 @@
+import { CONCURRENCY_MAX } from "@llm-hub/protocol";
 import { z } from "zod";
 
 /** Hosts for which a plain `ws://` hub URL is allowed (SECURITY.md §8, BACKLOG D13). */
@@ -38,6 +39,21 @@ const modelSources = z
     ),
   );
 
+const wholeNumber = { error: `must be a whole number from 1 to ${String(CONCURRENCY_MAX)}` };
+/** Requests at once. Ollama gets the same number (`docker-compose.yml`). */
+const parallelRequests = z
+  .string()
+  .regex(/^\d+$/, wholeNumber)
+  .transform(Number)
+  .pipe(z.number().min(1, wholeNumber).max(CONCURRENCY_MAX, wholeNumber));
+
+const portNumber = { error: "must be a port number from 1 to 65535" };
+const localPort = z
+  .string()
+  .regex(/^\d{1,5}$/, portNumber)
+  .transform(Number)
+  .pipe(z.number().min(1, portNumber).max(65_535, portNumber));
+
 /** The connector's environment (LOCAL_NODE.md §2). */
 const envSchema = z.object({
   HUB_URL: hubUrl,
@@ -46,6 +62,11 @@ const envSchema = z.object({
   OLLAMA_URL: z.url({ protocol: /^https?$/ }).default("http://ollama:11434"),
   LOG_LEVEL: z.enum(LOG_LEVELS).default("info"),
   MODEL_SOURCES: modelSources.default([]),
+  PARALLEL_REQUESTS: parallelRequests.default(1),
+  HISTORY_FILE: z.string().optional(),
+  LOCAL_PAGE: z.enum(["0", "1"], { error: "must be 0 or 1" }).default("1"),
+  LOCAL_PORT: localPort.optional(),
+  LOCAL_ADDRESS: z.enum(["127.0.0.1", "0.0.0.0"]).default("127.0.0.1"),
 });
 
 export interface Config {
@@ -55,6 +76,13 @@ export interface Config {
   readonly ollamaUrl: string;
   readonly logLevel: LogLevel;
   readonly modelSources: readonly string[];
+  readonly parallelRequests: number;
+  /** The SQLite file of the history on the PC; without it, none is stored. */
+  readonly historyFile: string | undefined;
+  /** The port of the local page; without it, none is opened. */
+  readonly localPort: number | undefined;
+  /** `0.0.0.0` is for a container, where Docker decides who can reach the port. */
+  readonly localAddress: string;
 }
 
 export type ConfigResult =
@@ -85,6 +113,10 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): C
       ollamaUrl: e.OLLAMA_URL,
       logLevel: e.LOG_LEVEL,
       modelSources: e.MODEL_SOURCES,
+      parallelRequests: e.PARALLEL_REQUESTS,
+      historyFile: e.HISTORY_FILE,
+      localPort: e.LOCAL_PAGE === "0" ? undefined : e.LOCAL_PORT,
+      localAddress: e.LOCAL_ADDRESS,
     },
   };
 }
