@@ -74,7 +74,7 @@ Goal: known behaviour when things happen at once, and more than one request at a
 - [x] **11.2 Parallel requests as a setting** that reaches the hub and Ollama from one place. Default 1.
 - [x] **11.3 Fairness and quota:** one API key cannot fill the queue; how exact the quota is, is decided and written
       down.
-- [ ] **11.4 Measure** 1, 2 and 4 requests at a time, and write down what to expect.
+- [x] **11.4 Measure** 1, 2 and 4 requests at a time, and write down what to expect.
 
 **Acceptance:** with the setting at 2, two answers stream at the same time, and pause, cancel and disconnect still
 behave as documented; one busy key does not stop another.

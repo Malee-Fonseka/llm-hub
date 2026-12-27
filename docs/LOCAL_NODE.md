@@ -131,7 +131,7 @@ it. Meanwhile, waiting requests can reach the 60 s limit of the queue and fail w
 
 ## 5. Several requests at once
 
-By default the PC answers one request at a time and the others wait. A card with more memory can answer several:
+By default the PC answers one request at a time and the others wait. If the memory is enough, it can answer several:
 
 1. Set `PARALLEL_REQUESTS` in `infra/node/.env`, for example to `2`.
 2. Run `docker compose -f infra/node/docker-compose.yml up -d`. This starts Ollama and the connector again, so the next
@@ -143,10 +143,30 @@ What to expect:
 
 - **Memory:** the model is loaded once, but each request gets a context of its own. With a context length of 4096 and 2
   requests, Ollama reserves 8192. If that does not fit, it can move a part of the model to the processor, which is much
-  slower. **With 4 GB, stay at 1.** A smaller context length on the Models page makes room.
-- **Speed:** the requests share the card, so each one is slower than alone. Numbers follow with task 11.4.
+  slower. A smaller context length on the Models page makes room.
+- **Speed:** the requests share the card, so each one is slower than alone, but together they are faster (see below).
 - **Only the same model with the same context length** runs at the same time. A request for another model waits until the
   running ones have ended. Aliases for the same model count as the same.
+
+**Measured** with `qwen3:1.7b` on a laptop card with 4 GB, through a hub on the same PC:
+
+| At once | Context length | Tokens per second, each | Together | First word, long questions | Graphics memory | Layers on the card |
+|---|---|---|---|---|---|---|
+| 1 | 4096 | 113–126 | 113–126 | 0.8–1.1 s | 1.7 GB | 29 of 29 |
+| 2 | 4096 | 106–111 | 211–219 | 0.9–2.2 s | 2.1 GB | 29 of 29 |
+| 4 | 4096 | 19–27 | 75–109 | 1.4–12 s | 2.3 GB | **21 of 29** |
+| 4 | 2048 | 87–89 | 344–356 | 0.6–9.8 s | 2.1 GB | 29 of 29 |
+
+Few rounds each: three with answers of 200 tokens, two with long questions (about 2,800 tokens, 1,400 with the context of
+2048). With short questions the first word came within 0.5 s.
+
+- **With 4 GB and a model of this size, 2 at once works well.** With a larger model, stay at 1 or try it.
+- **4 at once needs the smaller context.** With 4096, Ollama moved 8 of 29 layers to the processor, and all four together
+  were slower than one alone.
+- **To check your own setting,** run `docker compose -f infra/node/docker-compose.yml exec ollama ollama ps` while the model
+  is loaded. It should say `100% GPU`.
+- `pnpm load:test … --parallel <n>` measures the speed on your PC. It keeps the card busy for a minute or more without a
+  break, and a laptop can get hot: watch the temperature.
 
 ## 6. Using the PC for other work
 

@@ -137,7 +137,7 @@ llm-hub/
 | `pnpm admin:create --local` / `--remote` | Create the single admin user (prompts for username and password, or generates one; `--remote` asks for `yes`) |
 | `pnpm db:backup --remote` / `--local` | Save the database to `backups/`, checked and restorable (DATA_MODEL "Backups") |
 | `pnpm check:live <address>` | Look at the deployed site from outside: headers, closed API, https only (SECURITY §14) |
-| `pnpm load:test <address>` | 62 questions through the deployed `/v1`, to check the queue; asks for an API key (ARCHITECTURE §3) |
+| `pnpm load:test <address> [model] [--parallel <n>]` | 64 to 87 questions through the deployed `/v1`, to check the queue and measure the speed; asks for an API key (ARCHITECTURE §3) |
 | `pnpm run deploy` | Build + `wrangler deploy`; the usual way is the Deploy workflow of a private copy (always with `run`: bare `pnpm deploy` is pnpm's own built-in command) |
 
 Commands whose roadmap task is not done yet are placeholders that print the task number and exit 1.

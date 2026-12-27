@@ -160,12 +160,19 @@ Defaults (configurable via Worker vars passed in requests, or constants in `hub/
 | Max request duration | 10 min |
 | Presence: offline if no auto-pong for | 60 s (via `getWebSocketAutoResponseTimestamp`) |
 
-**Load test** (task 7.6). `pnpm load:test <address>` sends 62 questions through `/v1`: one that loads the
-model, 50 one after the other, 10 at once, and one at the end. With the defaults above, five of the ten
-are answered and five get `key_queue_full`, because all come from one key. It prints counts, times and error codes only. It needs a key with a
-limit of 100 requests per minute (the default is 20), and nobody else may use the PC meanwhile. The same
-load runs in CI against the local Worker (`contract/load.test.ts`). It expects one request at a time: with a higher
-`PARALLEL_REQUESTS` it reports that too few were refused (until task 11.4).
+**Load test** (tasks 7.6 and 11.4). `pnpm load:test <address> [model] [--parallel <n>]` sends 64 to 87 questions through
+`/v1`: one that loads the model, 50 one after the other, some long ones to measure the speed, `n` + 9 at once, and one at
+the end. `n` is the PC's `PARALLEL_REQUESTS`, 1 if left out. All come from one key, so of those at once `n` run, four wait
+and five get `key_queue_full`; another number is reported. It prints counts, times, tokens per second and error codes only.
+It needs a key with a limit of 100 requests per minute (the default is 20), and nobody else may use the PC meanwhile. The
+same load runs in CI against the local Worker (`contract/load.test.ts`).
+
+**Do the limits fit?** Worked out from the speeds in LOCAL_NODE §5, for answers of 1,024 tokens (the default maximum) and all
+8 places taken, not tried with a full queue on a real card:
+- **2 at once:** the last one waits about 40 s. **4 at once** with a context length of 2048: about 25 s. Both stay below 60 s.
+- **1 at once:** about 70 s, so the last one can get `QUEUE_TIMEOUT`. One key alone has 4 places: about 45 s.
+- **When a part of the model runs on the processor,** an answer takes 40–55 s, and the second four can reach the limit.
+- **First token:** at most 12 s in the measurements, far below 120 s.
 
 **Free plan.** The hub's running time cannot run out: awake for a whole day it uses about 11,000 of the
 13,000 GB-s a day (128 MB × 86,400 s).

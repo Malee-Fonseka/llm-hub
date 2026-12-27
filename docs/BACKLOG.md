@@ -330,9 +330,7 @@ Background: idea [05](ideas/05-concurrency-and-parallelism.md).
   the connector, `hello` takes it to the hub, `hello.ack` and `/api/node` say what the hub uses. NODE §5, PROTO §5.
   - The hub starts requests together only for the same model and context length (ARCH §3), from Ollama's source (0.40.22,
     `server/sched.go`): any other one makes Ollama wait for all running answers and load again.
-  - Queue length and time limits are unchanged. Tested with a simulated PC, not yet on a graphics card.
-- **For 11.4:** whether 8 waiting places and 120 s to the first token still fit with 4 at once. `pnpm load:test` still expects 1; it
-  uses one key, so it fills that key's 4 places, not all 8.
+  - Queue length and time limits are unchanged. Measured on a graphics card in 11.4.
 
 ### 11.3 Fairness and quota
 - **As built (2026-12-27):** ARCH §3 "Several API keys" and "Quota". No schema change.
@@ -343,9 +341,11 @@ Background: idea [05](ideas/05-concurrency-and-parallelism.md).
 - **Not built:** a place kept free for chats. Two busy keys can fill all 8 places, and then a chat gets `queue_full`.
 
 ### 11.4 Measure
-- **Approach:** extend `pnpm load:test` with the number of parallel requests. Note tokens per second for one request and in
-  total, first token and graphics memory. It keeps the graphics card busy: ask before, and keep it short.
-- **Result:** a table in NODE §4.
+- **As built (2026-12-27):** `pnpm load:test … --parallel <n>` checks the limits for `n` at once and prints the speed. The
+  results are in NODE §5, what they mean for the limits in ARCH §3.
+- **Result:** with 4 GB and `qwen3:1.7b`, 2 at once work with a context length of 4096, 4 only with 2048. The default stays 1,
+  and so do the queue length and the time limits.
+- **Not tried:** a full queue on a real card, larger models, and cards with more memory.
 
 ---
 

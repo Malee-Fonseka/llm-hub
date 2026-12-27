@@ -1,20 +1,34 @@
-// `pnpm load:test <address> [model]` (ARCHITECTURE §3 "Load test"): 62 questions through `/v1`. The key
-// comes from LOAD_TEST_KEY, or it is asked for and not shown. Never from the command line, which ends
-// up in shell history.
+// `pnpm load:test <address> [model] [--parallel <n>]` (ARCHITECTURE §3 "Load test"): questions through
+// `/v1`, with `n` as in the PC's PARALLEL_REQUESTS. The key comes from LOAD_TEST_KEY, or it is asked for
+// and not shown. Never from the command line, which ends up in shell history.
 
+import { parseArgs } from "node:util";
+import { CONCURRENCY_MAX } from "@llm-hub/protocol";
 import { Input } from "./input.js";
 import { siteUrl } from "./live.js";
-import { runLoad } from "./load.js";
-
-const [address, model = "chat-default", ...rest] = process.argv.slice(2);
+import { questions, runLoad } from "./load.js";
 
 let site: URL;
+let model: string;
+let parallel: number;
 try {
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
+    options: { parallel: { type: "string", default: "1" } },
+  });
+  const [address, name = "chat-default", ...rest] = positionals;
+  model = name;
+  parallel = /^\d$/.test(values.parallel) ? Number(values.parallel) : 0;
+  if (parallel < 1 || parallel > CONCURRENCY_MAX) {
+    throw new Error(`--parallel must be from 1 to ${String(CONCURRENCY_MAX)}`);
+  }
   if (address === undefined || rest.length > 0) throw new Error("Give an address");
   site = siteUrl(address);
 } catch (error) {
   console.error(`load:test: ${error instanceof Error ? error.message : String(error)}`);
-  console.error("usage: pnpm load:test https://llm-hub.<account>.workers.dev [model]");
+  console.error(
+    "usage: pnpm load:test https://llm-hub.<account>.workers.dev [model] [--parallel <n>]",
+  );
   process.exit(1);
 }
 
@@ -24,8 +38,10 @@ if (!/^llmh_\S+$/.test(apiKey)) {
   process.exit(1);
 }
 
-console.log("Asking 62 questions. This takes a minute or two and keeps the GPU busy.");
-const { lines, problems } = await runLoad({ site, apiKey, model });
+console.log(
+  `Asking ${String(questions(parallel))} questions. This takes a minute or two and keeps the GPU busy.`,
+);
+const { lines, problems } = await runLoad({ site, apiKey, model, parallel });
 console.log(lines.join("\n"));
 if (problems.length === 0) {
   console.log("The queue works as designed.");
