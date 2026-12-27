@@ -25,6 +25,15 @@ it("Ollama and the connector get the same number of requests at once", () => {
   expect(read("infra/node/.env.example")).toMatch(/^PARALLEL_REQUESTS=1$/m);
 });
 
+it("the history is kept in a volume that the connector may write to", () => {
+  const compose = read("infra/node/docker-compose.yml");
+  const dockerfile = read("apps/connector/Dockerfile");
+  expect(compose).toMatch(/^ {4}read_only: true\n(?: {4}.*\n| {6}.*\n)*? {6}- history:\/data$/m);
+  expect(compose).toMatch(/^ {4}name: llm-hub-history$/m);
+  // A new volume belongs to root, unless the folder is in the image with another owner.
+  expect(dockerfile).toMatch(/chown node:node \/data[^]*HISTORY_FILE=\/data\/[^]*\nUSER node\n/);
+});
+
 it("every container runs without special rights", () => {
   const [, services = ""] = read("infra/node/docker-compose.yml").split(
     /^services:\n|^volumes:\n/m,

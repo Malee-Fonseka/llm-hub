@@ -42,6 +42,14 @@ describe("config", () => {
     }
   });
 
+  it("stores a history only when it knows where", () => {
+    const read = (HISTORY_FILE?: string) => loadConfig({ ...base, HISTORY_FILE });
+    expect(read("/data/history.db")).toMatchObject({ config: { historyFile: "/data/history.db" } });
+    for (const none of [undefined, ""]) {
+      expect(read(none)).toMatchObject({ ok: true, config: { historyFile: undefined } });
+    }
+  });
+
   it("reads how many requests run at once, from 1 to 8", () => {
     const read = (PARALLEL_REQUESTS: string) => loadConfig({ ...base, PARALLEL_REQUESTS });
     for (const [text, parallelRequests] of [

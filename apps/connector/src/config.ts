@@ -56,6 +56,7 @@ const envSchema = z.object({
   LOG_LEVEL: z.enum(LOG_LEVELS).default("info"),
   MODEL_SOURCES: modelSources.default([]),
   PARALLEL_REQUESTS: parallelRequests.default(1),
+  HISTORY_FILE: z.string().optional(),
 });
 
 export interface Config {
@@ -66,6 +67,8 @@ export interface Config {
   readonly logLevel: LogLevel;
   readonly modelSources: readonly string[];
   readonly parallelRequests: number;
+  /** The SQLite file of the history on the PC; without it, none is stored. */
+  readonly historyFile: string | undefined;
 }
 
 export type ConfigResult =
@@ -97,6 +100,7 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): C
       logLevel: e.LOG_LEVEL,
       modelSources: e.MODEL_SOURCES,
       parallelRequests: e.PARALLEL_REQUESTS,
+      historyFile: e.HISTORY_FILE,
     },
   };
 }

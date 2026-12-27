@@ -18,6 +18,9 @@ coverage/
 # Database backups (pnpm db:backup): chats and password hash
 backups/
 
+# History of the connector in development
+history.db*
+
 # OS and editor
 .DS_Store
 Thumbs.db

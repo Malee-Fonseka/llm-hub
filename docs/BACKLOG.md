@@ -354,13 +354,14 @@ Background: idea [05](ideas/05-concurrency-and-parallelism.md).
 Background: idea [07](ideas/07-local-live-dashboard.md), version A. ADR-020.
 
 ### 12.1 History on the PC
-- **Approach:** `node:sqlite`, which is part of Node, so no new dependency. Two tables: finished requests (time, model,
-  tokens, first token, total and load time, outcome) and GPU readings (highest values per 5 minutes). Kept for 30 days.
-- **Where from:** `InferenceRunner` knows each request; `GpuProbe` reads the card every 30 s already. The time to first
-  token here does not include waiting in the cloud's queue: label it so.
-- **Watch out:** the container's file system is read-only and it runs as `node`: the file needs a volume it may write to.
-  If the disk is full or the file is broken, answers must still work.
-- **Tests:** no prompt, answer or error text with private content in the file (`…-TEXT`).
+- **As built (2026-12-27):** DATA_MODEL "History on the PC". `node:sqlite`, so no new dependency; two tables.
+  - **Where from:** `InferenceRunner` reports each end, `GpuProbe` each reading. While no report to the hub read the card, the
+    recorder reads it every 30 s itself, so the history goes on without internet.
+  - **The volume is here already,** not in 12.4: the container's file system is read-only. Its folder is in the image with
+    the owner `node`, or a new volume would belong to root.
+  - `temp_store = MEMORY`: SQLite has to keep temporary data somewhere, and `/tmp` is not the same in every setup.
+- **For 12.2 and 12.3:** nothing reads the file yet; add the queries to `HistoryStore`. They block the connector while they
+  run: adding up 100,000 rows took about 35 ms.
 
 ### 12.2 Local server in the connector
 - **Approach:** Node's own `http` module. Only `GET`, no CORS headers. Answers only when `Host` is a local name with the
@@ -380,7 +381,7 @@ Background: idea [07](ideas/07-local-live-dashboard.md), version A. ADR-020.
 - **Later, not now:** a pause button. The pause belongs to the hub, so it needs a protocol change.
 
 ### 12.4 Ship it
-- **Approach:** port and volume in `docker-compose.yml`, a setting to turn it off, a CI check that the port is bound to
+- **Approach:** port in `docker-compose.yml` (the volume is there since 12.1), a setting to turn it off, a CI check that the port is bound to
   `127.0.0.1`. SEC §12, NODE §2 and §7, README.
 - **Check by hand:** network cable pulled; another website open in the same browser; another device in the same network.
 

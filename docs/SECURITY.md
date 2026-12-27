@@ -405,6 +405,8 @@ largest context gives about half of that.
 - **What the cloud side can start at once is limited:** 16 requests, 20 waiting model operations, 5 unloads of
   everything, 131,072 tokens of context or answer; more is refused with `QUEUE_FULL`, or closes the connection. A report
   that the hub asks for is sent at most every 5 s.
+- **The history on the PC (task 12.1)** is not encrypted and holds no private text, but it shows when which model was used.
+  Whoever can use Docker on the PC can read it. The cloud side cannot: no command reads it.
 - The connector implements only the frame types in CONNECTOR_PROTOCOL.md. It never executes shell
   commands from frames; model names are validated against `^[a-zA-Z0-9._:/-]{1,128}$` before use.
 
@@ -454,6 +456,7 @@ end of version 1 (task 7.1): all green; the rows about lockout, copied cookies, 
 | [x] | The commands for the PC are the ones that §1.3 was written for | `protocol/test/frames.test.ts` |
 | [x] | The PC downloads only from known places, and takes a limited number of tasks | `connector/test/sources.test.ts`, `ops-queue.test.ts`, `runner.test.ts`, `metrics.test.ts`, `unload.test.ts` |
 | [x] | Images are pinned by digest, containers have no special rights | `connector/test/docker.test.ts` |
+| [x] | The history on the PC holds no private text, and trouble with its file never stops an answer | `connector/test/history.test.ts` |
 | [x] | No settings of an installation in the repository | `worker/contract/no-settings.test.ts` |
 | [x] | Deploy and Update run only in a private copy; new code is checked without rights and without the token | `worker/contract/workflows.test.ts` |
 | [x] | `pnpm audit` clean of high/critical | last step of `.github/workflows/ci.yml` (§13) |

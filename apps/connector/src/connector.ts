@@ -3,6 +3,7 @@ import { Dispatcher } from "./dispatcher.js";
 import type { EngineAdapter } from "./engine/adapter.js";
 import { OllamaAdapter } from "./engine/ollama/chat.js";
 import { fetchOllamaVersion } from "./engine/ollama/version.js";
+import { HistoryRecorder } from "./history/recorder.js";
 import {
   HubClient,
   type HelloPayload,
@@ -83,10 +84,18 @@ export function startConnector(config: Config, deps: ConnectorDeps): RunningConn
     ...deps.clientOptions,
   });
 
+  const history =
+    config.historyFile === undefined
+      ? undefined
+      : new HistoryRecorder({ file: config.historyFile, gpu, log });
+  gpu.onReading = (reading) => history?.reading(reading);
+  history?.start();
+
   const runner = new InferenceRunner({
     engine,
     send: (frame) => client.send(frame),
     log,
+    onEnd: (end) => history?.request(end),
   });
   dispatcher.on("inference.request", (frame) => {
     runner.handleRequest(frame);
@@ -154,7 +163,10 @@ export function startConnector(config: Config, deps: ConnectorDeps): RunningConn
   let reminder: NodeJS.Timeout | undefined;
   let finish: ((code: number) => void) | undefined;
   const done = new Promise<number>((resolve) => {
-    finish = resolve;
+    finish = (code) => {
+      history?.stop();
+      resolve(code);
+    };
   });
 
   const exitCodeFor = (outcome: HubClientOutcome): number | undefined => {

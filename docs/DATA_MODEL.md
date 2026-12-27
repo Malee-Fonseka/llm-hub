@@ -326,6 +326,39 @@ Key-value via `ctx.storage` (SQLite-backed DO). Not in D1 because it is hub-loca
 | `metrics` | latest `node.metrics` payload + receivedAt |
 | `op:<opId>` | `{ opId, kind, target, status: running\|succeeded\|failed, error?: {code, message}, startedAt, finishedAt?, connectionId }` (kept 24 h after its end; `error` exactly when failed). Progress is only in memory: it changes twice a second, and each write counts against the daily limit |
 
+## History on the PC
+
+Not in D1: an SQLite file that the connector writes on the PC (task 12.1, `apps/connector/src/history/`). It holds numbers,
+model names and codes, **never** prompts, answers, error texts, application names or keys. It is for the local dashboard
+(phase 12); nothing reads it yet. `PRAGMA user_version` is 1.
+
+**`requests`:** one row for each request that was started on the PC, written when it ends.
+
+| Column | Notes |
+|---|---|
+| id | INTEGER PK |
+| ended_at | epoch ms, by the PC's clock; indexed |
+| model | |
+| outcome | `stop`, `length`, `cancelled`, `disconnected` (the hub went away) or an error code (PROTO §5) |
+| prompt_tokens, completion_tokens | null when Ollama did not say: cancelled, disconnected and failed requests |
+| first_token_ms | from its arrival **on the PC**, so without the hub's queue and the way there. Null when there was none |
+| total_ms | also from its arrival on the PC |
+| load_ms | loading the model; null when unknown |
+
+**`gpu_peaks`:** the highest values of each 5 minutes; a value that the card does not report is null.
+
+| Column | Notes |
+|---|---|
+| bucket_at | INTEGER PK, start of the 5 minutes, epoch ms |
+| util_pct, vram_used_mb, vram_total_mb, temp_c, power_w | |
+
+- **The card is read every 30 s,** also while the hub cannot be reached.
+- **Kept for 30 days,** and at most the last 200,000 requests. Older rows are deleted at the start and every hour.
+- **It never stops an answer.** When the file cannot be opened or written, the connector logs that once and tries again:
+  writing with the next row, opening within an hour.
+- **A damaged file** is renamed to `history.db.broken`, in the place of an earlier one, and a new one is started. A file
+  with a higher `user_version` comes from a newer connector: it is left as it is, and nothing is stored.
+
 ## Retention (daily cron, 03:00 UTC)
 
 | Data | Keep |

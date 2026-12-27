@@ -23,7 +23,9 @@ RUN pnpm --filter @llm-hub/connector build
 
 # --- runtime: Node and the bundle only (no pnpm, no node_modules, no sources) ---
 FROM node:26-slim@sha256:733cc443cf6497f7bbaa3e522c0367f36a806b53713eae68cbc28bfbc5e8849b
-ENV NODE_ENV=production
+# The history of the PC (LOCAL_NODE §2). A new volume takes over the owner of this folder.
+RUN mkdir /data && chown node:node /data
+ENV NODE_ENV=production HISTORY_FILE=/data/history.db
 WORKDIR /app
 COPY --from=build --chown=root:root /repo/apps/connector/dist/main.cjs dist/main.cjs
 USER node

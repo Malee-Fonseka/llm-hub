@@ -1,6 +1,7 @@
 import type { ConnectorFrameInput } from "@llm-hub/protocol";
 import type { HubFrameOf } from "../dispatcher.js";
 import { EngineError, type EngineAdapter, type EngineChatRequest } from "../engine/adapter.js";
+import type { RequestEnd } from "../history/store.js";
 import type { Logger } from "../log.js";
 import { COALESCE_WINDOW_MS, DeltaCoalescer } from "./coalescer.js";
 
@@ -12,15 +13,32 @@ export interface InferenceRunnerDeps {
   /** `HubClient.send`: false when the frame could not be sent (socket gone). */
   readonly send: (frame: ConnectorFrameInput) => boolean;
   readonly log: Logger;
+  /** Called once for every request that was started, whatever its end. Must not throw. */
+  readonly onEnd?: (end: RequestEnd) => void;
   readonly coalesceMs?: number;
   readonly now?: () => number;
 }
 
+/** What `drop` cannot know by itself. */
+type End = Pick<RequestEnd, "outcome"> & Partial<RequestEnd>;
+
 interface Job {
+  readonly model: string;
   readonly controller: AbortController;
   readonly startedAt: number;
+  firstTokenAt?: number;
   /** Set once the terminal frame was sent, or the job was dropped. Nothing is sent after that. */
   finished: boolean;
+}
+
+function endOf(
+  frame: Extract<ConnectorFrameInput, { type: "inference.done" | "inference.error" }>,
+): End {
+  if (frame.type === "inference.error") return { outcome: frame.payload.code };
+  const { finishReason: outcome, usage, timings } = frame.payload;
+  // The zeros of a cancelled request mean "unknown".
+  if (outcome === "cancelled") return { outcome };
+  return { outcome, ...usage, loadMs: timings.loadMs ?? null };
 }
 
 /**
@@ -56,7 +74,12 @@ export class InferenceRunner {
       });
       return;
     }
-    const job: Job = { controller: new AbortController(), startedAt: this.now(), finished: false };
+    const job: Job = {
+      model: payload.model,
+      controller: new AbortController(),
+      startedAt: this.now(),
+      finished: false,
+    };
     this.jobs.set(id, job);
     this.deps.log.info({ requestId: id, model: payload.model }, "inference started");
     void this.run(id, payload, job);
@@ -88,11 +111,9 @@ export class InferenceRunner {
   /** The socket closed: abort everything and send nothing (the hub has failed these requests). */
   abortAll(): void {
     for (const [id, job] of this.jobs) {
-      job.finished = true;
-      job.controller.abort();
+      this.drop(id, job, { outcome: "disconnected" });
       this.deps.log.info({ requestId: id }, "inference aborted: hub disconnected");
     }
-    this.jobs.clear();
   }
 
   private async run(id: string, request: EngineChatRequest, job: Job): Promise<void> {
@@ -104,6 +125,7 @@ export class InferenceRunner {
       for await (const chunk of this.deps.engine.chat(request, job.controller.signal)) {
         if (job.finished) break;
         if (chunk.type === "delta") {
+          job.firstTokenAt ??= this.now();
           coalescer.push(chunk);
           continue;
         }
@@ -155,20 +177,34 @@ export class InferenceRunner {
     if (job.finished) return;
     if (this.deps.send({ type: "inference.delta", id, payload: delta })) return;
     this.deps.log.warn({ requestId: id }, "could not send delta; aborting the request");
-    this.drop(id, job);
+    this.drop(id, job, { outcome: "disconnected" });
   }
 
-  private finish(id: string, job: Job, frame: ConnectorFrameInput): void {
+  private finish(
+    id: string,
+    job: Job,
+    frame: Extract<ConnectorFrameInput, { type: "inference.done" | "inference.error" }>,
+  ): void {
     if (job.finished) return;
-    this.drop(id, job);
+    this.drop(id, job, endOf(frame));
     if (!this.deps.send(frame)) {
       this.deps.log.warn({ requestId: id, type: frame.type }, "could not send the final frame");
     }
   }
 
-  private drop(id: string, job: Job): void {
+  private drop(id: string, job: Job, end: End): void {
     job.finished = true;
     this.jobs.delete(id);
     job.controller.abort();
+    this.deps.onEnd?.({
+      model: job.model,
+      promptTokens: null,
+      completionTokens: null,
+      firstTokenMs:
+        job.firstTokenAt === undefined ? null : Math.max(0, job.firstTokenAt - job.startedAt),
+      totalMs: Math.max(0, this.now() - job.startedAt),
+      loadMs: null,
+      ...end,
+    });
   }
 }

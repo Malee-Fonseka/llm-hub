@@ -85,7 +85,7 @@ behave as documented; one busy key does not stop another.
 
 Goal: a page on the PC that shows what happens right now, also without internet.
 
-- [ ] **12.1 History on the PC:** the connector stores numbers about requests and GPU readings, with an end date.
+- [x] **12.1 History on the PC:** the connector stores numbers about requests and GPU readings, with an end date.
 - [ ] **12.2 Local server in the connector:** read-only, for this PC only, protected against other websites.
 - [ ] **12.3 The page:** live GPU, loaded models, running requests, connection and last errors; charts for tokens by
       model, time to first token and GPU history.

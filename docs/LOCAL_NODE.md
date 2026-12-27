@@ -39,7 +39,7 @@ Checked with driver 621.01 (CUDA 13.5), Docker Desktop 4.97 (engine 29.9.2), Oll
 | Service | What it is |
 |---|---|
 | `ollama` | Runs the models. Image `ollama/ollama:0.40.22`, pinned by digest, with the graphics card and without special rights (SECURITY §12). **It publishes no port:** only the connector reaches it. Its models are in the volume `llm-hub-ollama` |
-| `connector` | Connects to your site and passes the work on to Ollama. Built from `apps/connector/Dockerfile`; runs as a normal user, with a read-only file system. It gets the card only to read its load and temperature with `nvidia-smi` |
+| `connector` | Connects to your site and passes the work on to Ollama. Built from `apps/connector/Dockerfile`; runs as a normal user, with a read-only file system. It gets the card only to read its load and temperature with `nvidia-smi`. Its history is in the volume `llm-hub-history` |
 | `ollama-debug-port` | Only with `--profile debug`: makes Ollama reachable on `127.0.0.1:11434` of this PC, for development |
 
 Both restart by themselves when they crash and after a reboot (§3), and keep at most 3 × 10 MB of logs.
@@ -57,6 +57,12 @@ Both restart by themselves when they crash and after a reboot (§3), and keep at
 | `LOG_LEVEL` | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent` |
 
 A wrong setting stops the connector with a message that names it. How often it reports the load is set by the hub.
+
+**History.** For 30 days the connector keeps numbers about each request (when, which model, tokens, times, how it ended)
+and about the graphics card, for the local dashboard that is being built. Prompts and answers are never in it, and it does
+not leave the PC (DATA_MODEL "History on the PC"). `HISTORY_FILE` says where; the image sets it to `/data/history.db`, and
+without the variable nothing is stored. To delete the history, run `down`, then `docker volume rm llm-hub-history`, then
+`up -d`.
 
 **Settings of Ollama** (in `docker-compose.yml`). They are chosen for 4 GB and a PC that is also used for other work:
 
@@ -78,7 +84,7 @@ A wrong setting stops the connector with a message that names it. How often it r
 | `docker compose -f infra/node/docker-compose.yml up -d connector` | takes over a changed `.env`; `restart` does not read it again |
 | `docker compose -f infra/node/docker-compose.yml restart connector` | connects again after another connector took its place (close code 4000) |
 | `docker compose -f infra/node/docker-compose.yml --profile debug up -d` | also opens Ollama on `127.0.0.1:11434` |
-| `docker compose -f infra/node/docker-compose.yml down` | stops and removes the containers; the models stay |
+| `docker compose -f infra/node/docker-compose.yml down` | stops and removes the containers; the models and the history stay |
 
 **Updating an image yourself.** All images from outside are pinned as `name:tag@sha256:…`; Docker then ignores the tag,
 so a new tag alone changes nothing. Get the digest of the new version with
@@ -219,5 +225,6 @@ Ollama container in between may throw the unfinished part away.
 | The connector restarts again and again | `logs connector`: it names the setting in `.env` that is wrong |
 | Very slow answers | `nvidia-smi`: when the graphics memory is full, a part of the model runs on the processor. Stop other programs that use the card, lower the context length, or use a smaller model |
 | No GPU numbers on the dashboard | The check in §1; the connector's reservation in `docker-compose.yml` must include `utility` |
+| `could not open the history file` in `logs connector` | Disk space. Answers are not affected (§2) |
 | "This PC does not download from …" | The model name starts with another server; allow it with `MODEL_SOURCES` (§2) |
 | A download does not go on | Disk space; `logs ollama` |

@@ -38,7 +38,7 @@ flowchart LR
 | **NodeHub DO** (one instance, `idFromName("primary")`) | Accept the connector WebSocket; node presence + metrics; request queue + concurrency; per-key rate limits; pause state; route frames by request/op id; enforce timeouts; encode the answer and write its log row (ADR-015) | Authenticate end users |
 | **D1** | Admin, sessions, apps, keys, models config, aliases, usage logs, chat history, audit | Hold live node state |
 | **SPA** | Dashboard, apps & keys, models, logs, chat, settings | Store secrets (API keys are shown once, never persisted client-side) |
-| **Connector** | Maintain hub connection; run inference via engine adapter; model ops; collect GPU metrics | Accept inbound connections; expose Ollama |
+| **Connector** | Maintain hub connection; run inference via engine adapter; model ops; collect GPU metrics; keep a history of numbers on the PC | Accept inbound connections; expose Ollama |
 | **Ollama** | Load models and generate tokens on the GPU | Be reachable from outside the PC |
 
 **SPA routes** (task 2.6, `apps/web/src/router.tsx`): `/login`, `/login/enroll`, `/login/verify`
@@ -228,7 +228,8 @@ and refuse many that would have fitted.
 Tests: `worker/test/together.test.ts` for the hub, `connector/test/together.test.ts` for the PC, and the tests of each service.
 
 **Metrics.** On each `node.metrics` frame (every 30 s) the DO replaces the latest snapshot in its storage. The
-dashboard shows it; no history is kept in the cloud (ADR-020).
+dashboard shows it; no history is kept in the cloud (ADR-020). The connector keeps one on the PC (DATA_MODEL "History on
+the PC").
 
 ## 4. Model management flow
 

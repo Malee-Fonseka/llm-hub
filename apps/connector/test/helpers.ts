@@ -413,6 +413,7 @@ export function testConfig(hubUrl: string, ollamaUrl: string): Config {
     logLevel: "debug",
     modelSources: [],
     parallelRequests: 1,
+    historyFile: undefined,
   };
 }
 

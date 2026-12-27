@@ -64,6 +64,8 @@ services:
     read_only: true
     tmpfs:
       - /tmp
+    volumes:
+      - history:/data
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
@@ -98,3 +100,6 @@ volumes:
   ollama:
     # Fixed name: the models stay when the project or its folder gets another name.
     name: llm-hub-ollama
+  history:
+    # Numbers of the last 30 days (LOCAL_NODE.md §2), never prompts or answers.
+    name: llm-hub-history
