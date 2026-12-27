@@ -49,6 +49,16 @@ describe("config", () => {
     expect(read({ LOCAL_PORT: "8799", LOCAL_ADDRESS: "0.0.0.0" })).toMatchObject({
       config: { localPort: 8799, localAddress: "0.0.0.0" },
     });
+    expect(read({ LOCAL_PAGE: "0", LOCAL_PORT: "8799" })).toMatchObject({
+      config: { localPort: undefined },
+    });
+    expect(read({ LOCAL_PAGE: "1", LOCAL_PORT: "8799" })).toMatchObject({
+      config: { localPort: 8799 },
+    });
+    expect(read({ LOCAL_PAGE: "off" })).toEqual({
+      ok: false,
+      problems: ["LOCAL_PAGE: must be 0 or 1"],
+    });
     for (const LOCAL_PORT of ["0", "65536", "-1", "80a"]) {
       expect(read({ LOCAL_PORT })).toEqual({
         ok: false,

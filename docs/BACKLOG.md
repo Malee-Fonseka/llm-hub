@@ -379,11 +379,13 @@ Background: idea [07](ideas/07-local-live-dashboard.md), version A. ADR-020.
 - **Later, not now:** a pause button. The pause belongs to the hub, so it needs a protocol change.
 
 ### 12.4 Ship it
-- **Settings:** `LOCAL_ADDRESS=0.0.0.0` in the container, and the same port number inside and outside: `Host` is compared with
-  the one inside.
-- **Approach:** port in `docker-compose.yml` (the volume is there since 12.1), a setting to turn it off, a CI check that the port is bound to
-  `127.0.0.1`. SEC §12, NODE §2 and §7, README.
-- **Check by hand:** network cable pulled; another website open in the same browser; another device in the same network.
+- **As built (2026-12-27):** `http://localhost:8790`, on by default (D27), `LOCAL_PAGE=0` turns it off. NODE §2, SEC §12.
+  - **A service of its own has the port,** not the connector: Docker does not start a container whose port is taken, so a page
+    would have taken the PC offline. It is the image of the debug port and needs about 3 MB of memory.
+  - **Checked with the real images** and without a connection to the cloud: on, off, port taken and free again, a new
+    connector while the page is open, a foreign name, another website, and the address of the PC in the network.
+- **Still to check by hand** on an installation: a question while the page is open; network cable pulled; another device in
+  the same network.
 
 ---
 

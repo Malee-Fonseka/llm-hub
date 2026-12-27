@@ -40,9 +40,10 @@ Checked with driver 621.01 (CUDA 13.5), Docker Desktop 4.97 (engine 29.9.2), Oll
 |---|---|
 | `ollama` | Runs the models. Image `ollama/ollama:0.40.22`, pinned by digest, with the graphics card and without special rights (SECURITY §12). **It publishes no port:** only the connector reaches it. Its models are in the volume `llm-hub-ollama` |
 | `connector` | Connects to your site and passes the work on to Ollama. Built from `apps/connector/Dockerfile`; runs as a normal user, with a read-only file system. It gets the card only to read its load and temperature with `nvidia-smi`. Its history is in the volume `llm-hub-history` |
+| `local-page` | Opens the page on the PC, on `127.0.0.1:8790`, and passes requests on to the connector. A service of its own, because Docker does not start one whose port is taken: that must not stop the connector |
 | `ollama-debug-port` | Only with `--profile debug`: makes Ollama reachable on `127.0.0.1:11434` of this PC, for development |
 
-Both restart by themselves when they crash and after a reboot (§3), and keep at most 3 × 10 MB of logs.
+The first three restart by themselves when they crash and after a reboot (§3), and keep at most 3 × 10 MB of logs.
 
 **Settings of the connector** (`infra/node/.env`, git-ignored; the example is `infra/node/.env.example`):
 
@@ -55,14 +56,8 @@ Both restart by themselves when they crash and after a reboot (§3), and keep at
 | `MODEL_SOURCES` | (empty) | More places to download models from, besides Ollama's library and Hugging Face: hosts, separated by commas, e.g. `models.example.com,192.168.1.5:5000` |
 | `PARALLEL_REQUESTS` | `1` | Requests that the PC answers at once, 1 to 8 (§5). Ollama gets the same number |
 | `LOG_LEVEL` | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent` |
-
-Two more are for the local dashboard: a page with what the PC is doing right now, and charts for up to 30 days. Outside
-Docker, open `http://localhost:<LOCAL_PORT>` on this PC (API §5). In Docker they have no use yet: `docker-compose.yml` publishes no port.
-
-| Variable | Default | Notes |
-|---|---|---|
-| `LOCAL_PORT` | (none) | The port on this PC. Without it, none is opened. If it is taken, the connector says so in its log and works on without |
-| `LOCAL_ADDRESS` | `127.0.0.1` | `0.0.0.0` only in a container |
+| `LOCAL_PAGE` | `1` | `0` turns the page on the PC off (below) |
+| `LOCAL_PORT` | `8790` | Its port |
 
 A wrong setting stops the connector with a message that names it. How often it reports the load is set by the hub.
 
@@ -89,7 +84,7 @@ without the variable nothing is stored. To delete the history, run `down`, then 
 | `cp infra/node/.env.example infra/node/.env` | makes the settings file; then set `HUB_URL` and `NODE_TOKEN` |
 | `docker compose -f infra/node/docker-compose.yml up -d --build` | builds the connector and starts both; also after an update |
 | `docker compose -f infra/node/docker-compose.yml logs -f connector` | follows the connector (JSON lines; never tokens or prompts) |
-| `docker compose -f infra/node/docker-compose.yml up -d connector` | takes over a changed `.env`; `restart` does not read it again |
+| `docker compose -f infra/node/docker-compose.yml up -d` | takes over a changed `.env`; `restart` does not read it again |
 | `docker compose -f infra/node/docker-compose.yml restart connector` | connects again after another connector took its place (close code 4000) |
 | `docker compose -f infra/node/docker-compose.yml --profile debug up -d` | also opens Ollama on `127.0.0.1:11434` |
 | `docker compose -f infra/node/docker-compose.yml down` | stops and removes the containers; the models and the history stay |
@@ -102,6 +97,20 @@ so a new tag alone changes nothing. Get the digest of the new version with
 **How the connector image is built:** `node:26-slim` with one bundled file (`dist/main.cjs`, owned by root); no
 `node_modules`, sources or settings (an allowlist, `apps/connector/Dockerfile.dockerignore`). `docker kill` counts as
 stopped by hand, so nothing restarts it then.
+
+### The page on the PC
+
+`http://localhost:8790` shows what the PC is doing right now, and charts for 1, 7 and 30 days. It works without internet and
+has no login: only this PC can open it, and it shows no prompts or answers (SECURITY §12).
+
+- **Turn it off:** `LOCAL_PAGE=0` in `infra/node/.env`, then `docker compose -f infra/node/docker-compose.yml up -d`.
+- **The port is taken:** `up -d` says `ports are not available` (Linux: `address already in use`), and only the page is missing.
+  Set another `LOCAL_PORT`, then `up -d`.
+- **On Linux, use Docker Engine 28.3.3 or newer.** Older ones can let other devices in the network reach a port that is
+  bound to `127.0.0.1` ([Docker's documentation](https://docs.docker.com/engine/network/port-publishing/),
+  [CVE-2025-54388](https://nvd.nist.gov/vuln/detail/CVE-2025-54388)).
+- **Without Docker** (§7), set `LOCAL_PORT` in `apps/connector/.env`. The connector then opens the port itself, on
+  `127.0.0.1`. `LOCAL_ADDRESS=0.0.0.0` is for a container only.
 
 ## 3. Starting automatically
 
@@ -232,6 +241,7 @@ Ollama container in between may throw the unfinished part away.
 | The dashboard says "Offline" | `logs connector`. Close code 4401: `NODE_TOKEN` is not the one in the cloud |
 | The connector restarts again and again | `logs connector`: it names the setting in `.env` that is wrong |
 | Very slow answers | `nvidia-smi`: when the graphics memory is full, a part of the model runs on the processor. Stop other programs that use the card, lower the context length, or use a smaller model |
+| `localhost:8790` does not open | `up -d` again: it says if the port is taken (§2). Is `LOCAL_PAGE` 0 in `.env`? |
 | No GPU numbers on the dashboard | The check in §1; the connector's reservation in `docker-compose.yml` must include `utility` |
 | `could not open the history file` in `logs connector` | Disk space. Answers are not affected (§2) |
 | "This PC does not download from …" | The model name starts with another server; allow it with `MODEL_SOURCES` (§2) |

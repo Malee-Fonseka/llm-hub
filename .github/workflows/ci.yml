@@ -66,7 +66,14 @@ jobs:
       - name: Check node compose file
         run: |
           cp infra/node/.env.example infra/node/.env
-          docker compose -f infra/node/docker-compose.yml --profile debug config --quiet
+          docker compose -f infra/node/docker-compose.yml --profile debug config --format json > compose.json
+          # The local dashboard and Ollama have no login: no port may be open to other devices.
+          node -e '
+            const { services } = JSON.parse(require("fs").readFileSync("compose.json", "utf8"));
+            const ports = Object.values(services).flatMap((service) => service.ports ?? []);
+            console.log(ports);
+            if (ports.length !== 2 || ports.some((p) => p.host_ip !== "127.0.0.1")) process.exit(1);
+          '
 
       # Last, so a new advisory never hides the results above. Blocks on high/critical only (SECURITY §13).
       - name: Audit production dependencies

@@ -447,7 +447,7 @@ open socket.
 ## 5. Local server on the PC
 
 Served by the **connector**, not by the cloud: the local dashboard, and the numbers for it. It is
-off unless `LOCAL_PORT` is set (LOCAL_NODE §2): `http://localhost:<LOCAL_PORT>`. Only `GET`, no login, numbers and codes
+on `http://localhost:8790` of the PC, unless it is turned off (LOCAL_NODE §2). Only `GET`, no login, numbers and codes
 only. Who may read is in SECURITY §12. Errors look like those of `/api`:
 
 | Status | `code` | When |

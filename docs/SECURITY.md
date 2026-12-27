@@ -407,7 +407,7 @@ largest context gives about half of that.
   that the hub asks for is sent at most every 5 s.
 - **The history on the PC (task 12.1)** is not encrypted and holds no private text, but it shows when which model was used.
   Whoever can use Docker on the PC can read it. The cloud side cannot: no command reads it.
-- **The local server (tasks 12.2 and 12.3)** has a page for this PC, and gives it the numbers of API §5. It is off unless `LOCAL_PORT` is set.
+- **The local server (tasks 12.2 and 12.3)** has a page for this PC, and gives it the numbers of API §5. It is on by default.
   It only reads, and there is no login, so these checks (`local/guard.ts`) decide:
   - **Other websites:** a page in the browser can send requests to any port of its PC. A request with an `Origin` other than
     the server's own, or with `Sec-Fetch-Site` other than `same-origin` or `none`, gets 403; other ports of this PC count as
@@ -416,8 +416,9 @@ largest context gives about half of that.
     numbers, and asks for them itself.
   - **A foreign name that points at this PC** (DNS rebinding): `Host` must be a local name with the right port, exactly once.
     Node itself accepts two of them, or none with HTTP/1.0.
-  - **Other devices:** it listens on `127.0.0.1`. `LOCAL_ADDRESS=0.0.0.0` is for a container only, where the published port must
-    be bound to `127.0.0.1`.
+  - **Other devices:** the port is bound to `127.0.0.1` of the PC. In Docker the service `local-page` does that and passes the
+    bytes on; only inside the network of Compose does the connector listen on all addresses. A test and CI check that
+    no service publishes a port without `127.0.0.1`. Docker on Linux needs to be 28.3.3 or newer for that (LOCAL_NODE §2).
   - **Names from outside:** model names and error codes become text nodes or attribute values, never HTML (`page/dom.ts`),
     and the CSP allows only the script and requests of this server.
   - **Too much:** 8 viewers, 32 connections, 10 s to send a request.
@@ -475,6 +476,7 @@ end of version 1 (task 7.1): all green; the rows about lockout, copied cookies, 
 | [x] | Images are pinned by digest, containers have no special rights | `connector/test/docker.test.ts` |
 | [x] | The history on the PC holds no private text, and trouble with its file never stops an answer | `connector/test/history.test.ts` |
 | [x] | The local server answers only this PC and its own page, only reads, and shows no private text | `connector/test/local.test.ts` |
+| [x] | Every port of the containers is open to this PC only | `connector/test/docker.test.ts`, the step "Check node compose file" of `ci.yml` |
 | [x] | No settings of an installation in the repository | `worker/contract/no-settings.test.ts` |
 | [x] | Deploy and Update run only in a private copy; new code is checked without rights and without the token | `worker/contract/workflows.test.ts` |
 | [x] | `pnpm audit` clean of high/critical | last step of `.github/workflows/ci.yml` (§13) |

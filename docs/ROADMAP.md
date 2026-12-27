@@ -89,7 +89,7 @@ Goal: a page on the PC that shows what happens right now, also without internet.
 - [x] **12.2 Local server in the connector:** read-only, for this PC only, protected against other websites.
 - [x] **12.3 The page:** live GPU, loaded models, running requests, connection and last errors; charts for tokens by
       model, time to first token and GPU history.
-- [ ] **12.4 Ship it:** port on `127.0.0.1` and a volume in the Compose file, documentation, security check.
+- [x] **12.4 Ship it:** port on `127.0.0.1` and a volume in the Compose file, documentation, security check.
 
 **Acceptance:** the page updates every second without a request to Cloudflare; it works with the network cable
 pulled; no prompt or answer is on it or in its files; another website cannot read it.

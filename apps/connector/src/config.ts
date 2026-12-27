@@ -64,6 +64,7 @@ const envSchema = z.object({
   MODEL_SOURCES: modelSources.default([]),
   PARALLEL_REQUESTS: parallelRequests.default(1),
   HISTORY_FILE: z.string().optional(),
+  LOCAL_PAGE: z.enum(["0", "1"], { error: "must be 0 or 1" }).default("1"),
   LOCAL_PORT: localPort.optional(),
   LOCAL_ADDRESS: z.enum(["127.0.0.1", "0.0.0.0"]).default("127.0.0.1"),
 });
@@ -114,7 +115,7 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): C
       modelSources: e.MODEL_SOURCES,
       parallelRequests: e.PARALLEL_REQUESTS,
       historyFile: e.HISTORY_FILE,
-      localPort: e.LOCAL_PORT,
+      localPort: e.LOCAL_PAGE === "0" ? undefined : e.LOCAL_PORT,
       localAddress: e.LOCAL_ADDRESS,
     },
   };
