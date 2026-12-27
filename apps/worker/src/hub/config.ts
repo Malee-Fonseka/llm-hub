@@ -15,7 +15,10 @@ export const CONNECTOR_TAG = "connector";
 /** Requests allowed to wait (not counting the ones running). */
 export const MAX_WAITING = 8;
 
-/** `retryAfterSec` sent with QUEUE_FULL (API.md: `Retry-After: 10`). */
+/** Of these, the most that one API key may take (D25), so that others still get a place. */
+export const MAX_WAITING_PER_KEY = MAX_WAITING / 2;
+
+/** `retryAfterSec` sent with QUEUE_FULL and KEY_QUEUE_FULL (API.md: `Retry-After: 10`). */
 export const QUEUE_FULL_RETRY_AFTER_SEC = 10;
 
 /**

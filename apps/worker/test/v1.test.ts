@@ -223,7 +223,7 @@ describe("POST /v1/chat/completions", () => {
     expect(await errorOf(await callV1(app, "/v1/models", key))).toMatchObject(expected);
   });
 
-  it("passes on the hub's refusals: paused, rate limit and full queue", async () => {
+  it("passes on the hub's refusals: paused, rate limit, full queue and the key's share", async () => {
     const connector = await ready();
     const { key } = await newApiKey({ rpmLimit: 1 });
     const answer = ask(key);
@@ -235,12 +235,27 @@ describe("POST /v1/chat/completions", () => {
 
     const { key: busy } = await newApiKey({ rpmLimit: 100 });
     const abort = new AbortController();
-    const waiting = Array.from({ length: 9 }, () => ask(busy, {}, { signal: abort.signal }));
-    await eventually(async () => {
-      const state = await (await stub().fetch("https://hub/state")).json<HubState>();
-      expect(state.queue.waiting).toBe(8);
+    const { key: second } = await newApiKey({ rpmLimit: 100 });
+    const { key: third } = await newApiKey({ rpmLimit: 100 });
+    const waiting: Promise<Response>[] = [];
+    for (const [key, count] of [
+      [busy, 5],
+      [second, 4],
+    ] as const) {
+      for (let i = 0; i < count; i++) waiting.push(ask(key, {}, { signal: abort.signal }));
+      await eventually(async () => {
+        const state = await (await stub().fetch("https://hub/state")).json<HubState>();
+        expect(state.queue.waiting).toBe(waiting.length - 1);
+      });
+    }
+    const share = await ask(busy);
+    expect(share.headers.get("retry-after")).toBe("10");
+    expect(await errorOf(share)).toMatchObject({
+      status: 429,
+      type: "rate_limit_error",
+      code: "key_queue_full",
     });
-    const full = await ask(busy);
+    const full = await ask(third);
     expect(full.headers.get("retry-after")).toBe("10");
     expect(await errorOf(full)).toMatchObject({ status: 503, code: "queue_full" });
     abort.abort();

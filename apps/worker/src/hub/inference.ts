@@ -15,6 +15,7 @@ import {
   DEFAULT_TIMEOUTS,
   KEEP_ALIVE_MS,
   MAX_WAITING,
+  MAX_WAITING_PER_KEY,
   QUEUE_FULL_RETRY_AFTER_SEC,
 } from "./config.js";
 import { PriorityQueue } from "./queue.js";
@@ -145,6 +146,10 @@ export class InferenceManager {
         return reject(429, "RATE_LIMITED", "Rate limit exceeded", check.retryAfterSec);
       }
     }
+    if (body.apiKeyId !== undefined && this.queue.waitingOf(body.apiKeyId) >= MAX_WAITING_PER_KEY) {
+      const message = `This API key already has ${String(MAX_WAITING_PER_KEY)} requests waiting`;
+      return reject(429, "KEY_QUEUE_FULL", message, QUEUE_FULL_RETRY_AFTER_SEC);
+    }
     if (this.queue.size >= this.maxWaiting) {
       return reject(503, "QUEUE_FULL", "The queue is full", QUEUE_FULL_RETRY_AFTER_SEC);
     }
@@ -171,7 +176,7 @@ export class InferenceManager {
       this.finish(job, undefined);
       return;
     }
-    this.queue.push(body.priority, job);
+    this.queue.push(body.priority, job, body.apiKeyId);
     this.setTimer(job, "queue", job.timeouts.queueMs, () => {
       this.finish(job, errorEvent("QUEUE_TIMEOUT", "Timed out waiting in the queue", true));
     });
@@ -320,7 +325,7 @@ export class InferenceManager {
   /**
    * Whether the PC can run it next to what it runs now. For another model or context length Ollama waits
    * until every answer has ended and loads again, while the first-token timer would already run. So the
-   * hub waits instead, and nothing overtakes: a request for another model gets its turn.
+   * hub waits instead, and only the queue's order counts: a request for another model gets its turn.
    */
   private fitsRunning({ body }: Job): boolean {
     return [...this.running.values()].every(

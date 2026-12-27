@@ -10,6 +10,7 @@ import type { RequestEnd } from "../src/services/usage.js";
 import { RateLimiter } from "../src/lib/rate-limiter.js";
 
 const KEY = "0193b7f2-6c1e-7a3b-8c4d-1e2f3a4b5c6d";
+const OTHER_KEY = "0193b7f2-6c1e-7a3b-8c4d-1e2f3a4b5c6e";
 const ids = Array.from(
   { length: 12 },
   (_, i) => `0193b7f2-6c1e-7a3b-8c4d-${String(i).padStart(12, "0")}`,
@@ -210,6 +211,86 @@ describe("InferenceManager", () => {
     });
     t.time.advance(40_000);
     expect(t.submit(limited(2)).ok).toBe(true);
+  });
+
+  it("lets four requests of one key wait, and the others have the rest", () => {
+    const t = setup();
+    const busy = (i: number) => body(i, { apiKeyId: KEY, rpmLimit: 100 });
+    for (let i = 0; i <= 4; i++) expect(t.submit(busy(i)).ok).toBe(true);
+    const refused = {
+      ok: false,
+      status: 429,
+      rejection: {
+        code: "KEY_QUEUE_FULL",
+        message: "This API key already has 4 requests waiting",
+        retryAfterSec: 10,
+        logged: false,
+      },
+    };
+    expect(t.submit(busy(5))).toEqual(refused);
+    for (const i of [6, 7, 8]) {
+      expect(t.submit(body(i, { apiKeyId: OTHER_KEY })).ok).toBe(true);
+    }
+    expect(t.submit(body(9, { priority: "interactive" })).ok).toBe(true);
+    expect(t.manager.stats).toEqual({ inFlight: 1, waiting: 8 });
+    expect(t.submit(busy(5))).toEqual(refused); // full as well, but this says what the key can change
+    expect(t.submit(body(10, { apiKeyId: OTHER_KEY }))).toMatchObject({
+      rejection: { code: "QUEUE_FULL" },
+    });
+  });
+
+  it("gives the place back when a waiting request leaves, times out or starts", () => {
+    const t = setup();
+    const busy = (i: number) =>
+      body(i, { apiKeyId: KEY, timeouts: { queueMs: i === 2 ? 500 : 9_000 } });
+    for (let i = 0; i <= 4; i++) t.submit(busy(i));
+    const next = (i: number) => {
+      expect(t.submit(busy(i)).ok).toBe(true);
+      expect(t.submit(busy(11))).toMatchObject({ rejection: { code: "KEY_QUEUE_FULL" } });
+    };
+    t.manager.clientCancelled(id(1));
+    next(5);
+    t.time.advance(500);
+    next(6);
+    t.done(0);
+    next(7);
+  });
+
+  it("lets the keys take turns, also when one always sends more", () => {
+    const t = setup();
+    const order = () =>
+      t.frames("inference.request").map((f) => ids.indexOf("id" in f ? f.id : ""));
+    const a = (i: number) => t.submit(body(i, { apiKeyId: KEY }));
+    const b = (i: number) => t.submit(body(i, { apiKeyId: OTHER_KEY }));
+    for (const i of [0, 1, 2, 3]) a(i);
+    b(4);
+    b(5);
+    t.submit(body(6, { priority: "interactive" }));
+    t.done(0);
+    a(7);
+    for (const i of [6, 4, 1, 5, 2]) t.done(i);
+    expect(order()).toEqual([0, 6, 4, 1, 5, 2, 3]);
+  });
+
+  it("starts every request, also with other models and two at once", () => {
+    const t = setup({ concurrency: 2 });
+    const running = () =>
+      t.frames("inference.request").map((f) => ids.indexOf("id" in f ? f.id : ""));
+    const small = (i: number, apiKeyId: string) => t.submit(body(i, { apiKeyId }));
+    small(0, KEY);
+    small(1, KEY);
+    t.submit(body(2, { apiKeyId: OTHER_KEY, model: "gemma3:1b" }));
+    small(3, KEY);
+    t.done(0);
+    small(4, KEY); // the same model runs, but it is the other key's turn
+    expect(running()).toEqual([0, 1]);
+    t.done(1);
+    expect(running()).toEqual([0, 1, 2]);
+    small(5, OTHER_KEY);
+    t.done(2);
+    expect(running()).toEqual([0, 1, 2, 3, 5]);
+    t.done(3);
+    expect(running()).toEqual([0, 1, 2, 3, 5, 4]);
   });
 
   it("runs interactive requests before api ones, each lane in order", () => {
@@ -558,6 +639,41 @@ describe("PriorityQueue", () => {
     q.push("api", { id: "a3" });
     expect(q.drain()).toEqual([{ id: "a2" }, { id: "a3" }]);
     expect(q.size).toBe(0);
+  });
+});
+
+describe("PriorityQueue turns", () => {
+  const queue = (...waiting: string[]) => {
+    const q = new PriorityQueue<{ id: string }>();
+    for (const id of waiting) q.push("api", { id }, id.charAt(0));
+    return q;
+  };
+
+  it("go round between the callers, each one's own in order", () => {
+    const q = queue("a1", "a2", "a3", "b1", "b2", "c1");
+    const order: string[] = [];
+    while (q.size > 0) {
+      const next = q.peek();
+      expect(q.shift()).toBe(next);
+      order.push(next?.id ?? "");
+    }
+    expect(order).toEqual(["a1", "b1", "c1", "a2", "b2", "a3"]);
+  });
+
+  it("are not used up by a request that leaves or by a chat", () => {
+    const q = queue("a1", "a2", "b1");
+    q.push("interactive", { id: "chat" }, "b");
+    expect(q.remove("a1")).toEqual({ id: "a1" });
+    expect([q.waitingOf("a"), q.waitingOf("b"), q.waitingOf("c")]).toEqual([1, 1, 0]);
+    expect([q.shift(), q.shift(), q.shift()].map((i) => i?.id)).toEqual(["chat", "a2", "b1"]);
+  });
+
+  it("are remembered for a caller that sends one at a time", () => {
+    const q = queue("a1", "b1", "b2");
+    expect(q.shift()?.id).toBe("a1");
+    q.push("api", { id: "a2" }, "a");
+    expect(q.shift()?.id).toBe("b1");
+    expect(q.shift()?.id).toBe("a2");
   });
 });
 

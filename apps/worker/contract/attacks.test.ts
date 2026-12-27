@@ -235,6 +235,49 @@ describe("with an API key", () => {
     await node.close();
   });
 
+  it("a busy key does not keep another one out", async () => {
+    const node = await FakeNode.connect(worker.url, worker.nodeToken);
+    const [busy, other] = [await worker.createKey(), await worker.createKey()];
+    /** Sends until the key's places are taken: a refusal shows that the others are in the queue. */
+    const fill = async ({ key }: { key: string }, count: number) => {
+      const sent = Array.from({ length: count }, () => ask(key, MODEL));
+      const refused = await Promise.any(
+        sent.map(async (answer) => {
+          const response = await answer;
+          if (response.ok) throw new Error("answered");
+          return response;
+        }),
+      );
+      expect([refused.status, refused.headers.get("Retry-After")]).toEqual([429, "10"]);
+      expect(await refused.text()).toContain('"code":"key_queue_full"');
+      return sent.map(async (answer) => (await answer).status);
+    };
+    const first = await fill(busy, 6);
+    const running = await node.nextRequest();
+    const second = await fill(other, 5);
+
+    node.done(running.id);
+    const order: string[] = [];
+    const note = (name: string, answers: Promise<number>[]) =>
+      answers.map(async (answer) => {
+        const status = await answer;
+        if (status === 200) order.push(name);
+        return status;
+      });
+    const all = [...note("busy", first), ...note("other", second)];
+    for (let i = 1; i <= 8; i++) {
+      await node.answer("ANSWER-TEXT");
+      await vi.waitFor(() => {
+        expect(order).toHaveLength(i + 1);
+      });
+    }
+    // The other key came last, and is next. Then they take turns.
+    expect(order).toEqual(["busy", ...Array<string[]>(4).fill(["other", "busy"]).flat()]);
+    const statuses = await Promise.all(all);
+    expect([count(statuses, 200), count(statuses, 429)]).toEqual([9, 2]);
+    await node.close();
+  });
+
   it("leaving before the end is not free", async () => {
     const node = await FakeNode.connect(worker.url, worker.nodeToken);
     const { key, id: keyRow } = await worker.createKey({ monthlyTokenQuota: 100 });

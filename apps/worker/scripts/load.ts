@@ -1,7 +1,8 @@
-/** With the default limits (ARCH §3), of ten questions at once one runs, eight wait, one is refused. */
+/** With the default limits (ARCH §3), of ten questions with one key at once one runs, four wait, five are refused. */
 const SEQUENTIAL = 50;
 const AT_ONCE = 10;
-const REFUSED = 1;
+const REFUSED = 5;
+const REFUSAL = "key_queue_full";
 
 const TIMEOUT_MS = 180_000;
 const SHORT = { prompt: "Say hello in one short sentence.", max_tokens: 24 };
@@ -58,13 +59,13 @@ export async function runLoad(target: LoadTarget): Promise<LoadReport> {
 
   const burst = await Promise.all(Array.from({ length: AT_ONCE }, () => ask(target, LONG)));
   const ok = burst.filter(({ outcome }) => outcome === "ok");
-  const refused = burst.filter(({ outcome }) => outcome === "queue_full");
+  const refused = burst.filter(({ outcome }) => outcome === REFUSAL);
   lines.push(
-    `At once: ${String(ok.length)} of ${String(AT_ONCE)} answered, ${String(refused.length)} refused with queue_full`,
+    `At once: ${String(ok.length)} of ${String(AT_ONCE)} answered, ${String(refused.length)} refused with ${REFUSAL}`,
     ...times(ok),
   );
   for (const { outcome } of burst) {
-    if (outcome !== "ok" && outcome !== "queue_full") problems.push(`at once: ${outcome}`);
+    if (outcome !== "ok" && outcome !== REFUSAL) problems.push(`at once: ${outcome}`);
   }
   if (ok.length === AT_ONCE) {
     problems.push("at once: the queue was not filled, so its limit was not tested");

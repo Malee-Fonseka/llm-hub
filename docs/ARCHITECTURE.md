@@ -144,7 +144,7 @@ State (in memory unless noted):
 | Paused flag, and the unload a pause still owes | DO storage | survives eviction |
 | Latest metrics | DO storage | overwritten on every `metrics` frame |
 | In-flight map `requestId → {writer, encoder, record, timers, priority, apiKeyId, startedAt}` | memory | the DO cannot hibernate while a request stream is open, so memory is safe here |
-| Queue | memory | priority `interactive` (chat) before `api`; FIFO within a priority |
+| Queue | memory | priority `interactive` (chat) before `api`; the API keys take turns, each one's own requests in order |
 | Rate windows per key | memory | sliding window; resets on eviction (ADR-011) |
 | Ops `opId → {kind, status, progress, error}` | DO storage | model pull/delete progress, polled by the SPA |
 
@@ -153,7 +153,7 @@ Defaults (configurable via Worker vars passed in requests, or constants in `hub/
 | Setting | Default |
 |---|---|
 | Requests at once | 1, or what the PC offers in `hello` (its setting `PARALLEL_REQUESTS`), at most 8 |
-| Max queue length | 8 |
+| Max queue length | 8, of which one API key can take 4 → `KEY_QUEUE_FULL` |
 | Max queue wait | 60 s → `QUEUE_TIMEOUT` |
 | First-token timeout | 120 s (model cold-load on a laptop) → `TIMEOUT_FIRST_TOKEN` |
 | Idle timeout between deltas | 30 s → `TIMEOUT_IDLE` |
@@ -161,11 +161,11 @@ Defaults (configurable via Worker vars passed in requests, or constants in `hub/
 | Presence: offline if no auto-pong for | 60 s (via `getWebSocketAutoResponseTimestamp`) |
 
 **Load test** (task 7.6). `pnpm load:test <address>` sends 62 questions through `/v1`: one that loads the
-model, 50 one after the other, 10 at once, and one at the end. With the defaults above, nine of the ten
-are answered and one gets `queue_full`. It prints counts, times and error codes only. It needs a key with a
+model, 50 one after the other, 10 at once, and one at the end. With the defaults above, five of the ten
+are answered and five get `key_queue_full`, because all come from one key. It prints counts, times and error codes only. It needs a key with a
 limit of 100 requests per minute (the default is 20), and nobody else may use the PC meanwhile. The same
 load runs in CI against the local Worker (`contract/load.test.ts`). It expects one request at a time: with a higher
-`PARALLEL_REQUESTS` it reports that the queue was not filled (until task 11.4).
+`PARALLEL_REQUESTS` it reports that too few were refused (until task 11.4).
 
 **Free plan.** The hub's running time cannot run out: awake for a whole day it uses about 11,000 of the
 13,000 GB-s a day (128 MB × 86,400 s).
@@ -185,8 +185,19 @@ deadlines in DO storage and always set the alarm to the earliest one.
 
 **Several requests at once** (task 11.2). The number belongs to the connection and is kept with its socket. Requests run
 together only when they have **the same model and context length**: for another one Ollama waits until every running
-answer has ended and loads the model again, and the first-token timer would already run. The first waiting request that
-does not fit holds back those behind it, so each gets its turn; chats still go first.
+answer has ended and loads the model again, and the first-token timer would already run. The next request in the
+queue's order, if it does not fit, holds back those behind it, so each gets its turn; chats still go first.
+
+**Several API keys** (task 11.3). A busy key must not stop another one:
+- One key can have 4 requests waiting; running ones do not count. The next one gets `key_queue_full`, also when other
+  places are free. Chats have no such limit, but share the 8 places: two busy keys can fill them.
+- The next API request comes from the key whose last turn is longest ago. A request that has to wait for another model can
+  be overtaken by each other key about once, never without end. The turns are in memory, like the rate windows.
+
+**Quota.** The Worker checks the monthly quota before a request, the hub counts the tokens after it. Requests that were
+accepted before can exceed it, at most by about (requests at once + 4 waiting) × (context length + longest answer). With
+the defaults that is 5 × (4096 + 1024) = 25,600 tokens. An exact quota would have to reserve the most a request can use,
+and refuse many that would have fitted.
 
 **What happens at the same time** (task 11.1). The order of two events is not fixed; this holds in every order.
 
@@ -300,6 +311,7 @@ and repository interfaces. Production implementations live in `adapters/` and `r
 | PC off / connector not connected | Hub rejects immediately | 503 `node_offline` |
 | Node paused | Hub rejects | 503 `node_paused` |
 | Queue full | Hub rejects | 503 `queue_full`, `Retry-After: 10` |
+| Key has 4 requests waiting | Hub rejects | 429 `key_queue_full`, `Retry-After: 10` |
 | Waited too long in queue | Hub removes from queue | 503 `queue_timeout` |
 | Key over its rate limit | Hub rejects | 429 `rate_limited`, `Retry-After` |
 | Monthly token quota exceeded | Worker rejects before enqueue | 429 `quota_exceeded` |

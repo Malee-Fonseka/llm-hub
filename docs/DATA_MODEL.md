@@ -201,7 +201,7 @@ Settled in task 3.1:
 
 Settled in task 3.6 (`services/usage.ts`, `repositories/usage.ts`):
 - **Refusals are limited.** Requests the hub never accepted (`model_not_found`, `model_not_allowed`,
-  `quota_exceeded`, `node_offline`, `node_paused`, `rate_limited`, `queue_full`, …) get at most 10 rows
+  `quota_exceeded`, `node_offline`, `node_paused`, `rate_limited`, `key_queue_full`, `queue_full`, …) get at most 10 rows
   per key and minute, counted in each Worker isolate, so approximately. The rest are only in the
   access log. D1 Free allows 100,000 written rows a day and counts index entries; over the limit it
   refuses every query until 00:00 UTC, so a client retrying in a loop could lock the owner out.

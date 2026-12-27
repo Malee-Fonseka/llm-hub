@@ -445,6 +445,7 @@ end of version 1 (task 7.1): all green; the rows about lockout, copied cookies, 
 | [x] | A new node token ends the open connection; a false PC cannot write without end or fill the log | `worker/test/node.test.ts`, `node-audit.test.ts`, `inference.test.ts`, `worker/contract/attacks.test.ts` |
 | [x] | Bodies are not read further than their limit | `worker/test/read-text.test.ts`, `worker/contract/attacks.test.ts` |
 | [x] | Leaving before the end of an answer uses the monthly quota | `worker/test/usage.test.ts`, `worker/contract/attacks.test.ts` |
+| [x] | A busy API key does not keep another one out; the quota is exceeded at most as far as ARCHITECTURE §3 says | `worker/contract/attacks.test.ts`, `worker/test/inference.test.ts`, `usage.test.ts` |
 | [x] | A copied cookie ends with a password change and with "Sign out other sessions" | `worker/test/auth-routes.test.ts` |
 | [x] | A login at the same time as a password change keeps neither the old password nor a full session | `worker/test/auth-service.test.ts`, `db.test.ts` |
 | [x] | API keys: wrong secret, revoked, expired, deleted app, malformed → identical 401 | `worker/test/apikey-auth.test.ts` |

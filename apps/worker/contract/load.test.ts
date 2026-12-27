@@ -13,9 +13,9 @@ beforeAll(async () => {
 afterAll(() => worker.close());
 
 const TOTAL = 62;
-const REFUSED = 1;
+const REFUSED = 5;
 
-it("answers one at a time, keeps eight waiting, refuses the tenth and logs each once", async () => {
+it("answers one at a time, keeps four of a key waiting, refuses the others and logs each once", async () => {
   const node = await FakeNode.connect(worker.url, worker.nodeToken);
   const { key: apiKey } = await worker.createKey();
   let running = 0;
@@ -39,7 +39,7 @@ it("answers one at a time, keeps eight waiting, refuses the tenth and logs each 
 
   expect(report.problems).toEqual([]);
   expect(report.lines).toContain("One after the other: 50 of 50 answered");
-  expect(report.lines).toContain("At once: 9 of 10 answered, 1 refused with queue_full");
+  expect(report.lines).toContain("At once: 5 of 10 answered, 5 refused with key_queue_full");
   expect(overlaps).toEqual([]);
 
   const codes = await vi.waitFor(async () => {
@@ -47,7 +47,7 @@ it("answers one at a time, keeps eight waiting, refuses the tenth and logs each 
     expect(rows).toHaveLength(TOTAL);
     return rows.map(({ code }) => code).filter((code) => code !== null);
   });
-  expect(codes).toEqual(["queue_full"]);
+  expect(codes).toEqual(Array(REFUSED).fill("key_queue_full"));
 }, 40_000);
 
 describe("what it reports", () => {
@@ -55,7 +55,7 @@ describe("what it reports", () => {
   const answered = () => new Response('data: {"x":"ANSWER-TEXT"}\n\ndata: [DONE]\n\n');
   const failed = (code: string, status: number, headers = {}) =>
     Response.json({ error: { message: "ANSWER-TEXT", code } }, { status, headers });
-  const busy = () => failed("queue_full", 503, { "Retry-After": "10" });
+  const busy = () => failed("key_queue_full", 429, { "Retry-After": "10" });
 
   /** `answer` gets the number of the question: 1 warm-up, 2–51, 52–61 at once, 62. */
   const reportOf = async (answer: (n: number) => Response) => {
@@ -73,7 +73,7 @@ describe("what it reports", () => {
   };
 
   it("is nothing when all went as designed", async () => {
-    expect(await reportOf((n) => (n === 61 ? busy() : answered()))).toEqual({
+    expect(await reportOf((n) => (n >= 57 && n <= 61 ? busy() : answered()))).toEqual({
       questions: 62,
       problems: [],
     });
@@ -101,23 +101,23 @@ describe("what it reports", () => {
     ],
     [
       "a queue that holds too little",
-      (n) => (n === 60 || n === 61 ? busy() : answered()),
-      ["at once: 2 refused, not 1"],
+      (n) => (n >= 56 && n <= 61 ? busy() : answered()),
+      ["at once: 6 refused, not 5"],
     ],
     [
       "a refusal that does not say when to try again",
-      (n) => (n === 61 ? failed("queue_full", 503) : answered()),
+      (n) => (n === 61 ? failed("key_queue_full", 429) : n >= 57 && n <= 60 ? busy() : answered()),
       ["at once: refused without Retry-After"],
     ],
     [
       "another error in the crowd",
-      (n) => (n === 60 ? failed("timeout", 504) : n === 61 ? busy() : answered()),
+      (n) => (n === 56 ? failed("timeout", 504) : n >= 57 && n <= 61 ? busy() : answered()),
       ["at once: timeout"],
     ],
     [
       "a queue that stays blocked",
-      (n) => (n >= 61 ? busy() : answered()),
-      ["afterwards: queue_full"],
+      (n) => (n >= 57 ? busy() : answered()),
+      ["afterwards: key_queue_full"],
     ],
   ])("%s", async (_, answer, problems) => {
     expect((await reportOf(answer)).problems).toEqual(problems);

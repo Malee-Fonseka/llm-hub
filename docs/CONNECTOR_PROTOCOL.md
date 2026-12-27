@@ -108,7 +108,7 @@ Rules for every frame:
 | `node.refresh` | — | `{}` | Ask for fresh `node.inventory` + `node.metrics` |
 
 ### Internal error codes (`InternalCode`)
-`NODE_OFFLINE`, `NODE_PAUSED`, `NODE_DISCONNECTED`, `QUEUE_FULL`, `QUEUE_TIMEOUT`, `RATE_LIMITED`,
+`NODE_OFFLINE`, `NODE_PAUSED`, `NODE_DISCONNECTED`, `QUEUE_FULL`, `KEY_QUEUE_FULL`, `QUEUE_TIMEOUT`, `RATE_LIMITED`,
 `MODEL_NOT_FOUND`, `ENGINE_ERROR`, `ENGINE_OOM`, `TIMEOUT_FIRST_TOKEN`, `TIMEOUT_IDLE`,
 `TIMEOUT_MAX_DURATION`, `CANCELLED`, `PROTOCOL_ERROR`, `OP_FAILED`.
 Mapping to public API codes is in API.md.
@@ -273,6 +273,7 @@ stream starts, with `logged: false` (the Worker logs them, DATA_MODEL `request_l
 | 503 | `NODE_OFFLINE` | no open, hello'd, present connector (§2) |
 | 503 | `NODE_PAUSED` | `paused` in DO storage |
 | 429 | `RATE_LIMITED` | `apiKeyId` + `rpmLimit` set and the key's one-minute window is full; `retryAfterSec` = when a slot frees. Only accepted requests count |
+| 429 | `KEY_QUEUE_FULL` | 4 requests with this `apiKeyId` already waiting; `retryAfterSec: 10` |
 | 503 | `QUEUE_FULL` | 8 requests already waiting (not counting the running ones); `retryAfterSec: 10` |
 
 The Worker turns a rejection into an `AppError` with the public code and status from API.md
@@ -285,7 +286,8 @@ token or at the end). The same JSON shape, with the public HTTP status of its co
 `CANCELLED` 499. A `PROTOCOL_ERROR` with 502 came from the connector and becomes `engine_error`.
 `logged` is `true` when the request has a `record`: the hub writes the row, so the Worker does not.
 
-**After acceptance.** Queue: interactive before api, FIFO in each. As many run at once as `hello.ack` said, if they have the same
+**After acceptance.** Queue: interactive before api; interactive ones in order, api ones in turns by
+`apiKeyId` (ARCH §3). As many run at once as `hello.ack` said, if they have the same
 model and `numCtx` (ARCH §3). On dispatch the hub
 emits `start { requestId, queueMs }` and sends `inference.request`; if that send fails the request
 ends with `NODE_DISCONNECTED`. Timers (`timeouts` may only shorten them; the hub uses the smaller

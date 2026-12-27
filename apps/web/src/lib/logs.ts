@@ -71,6 +71,7 @@ const FAILURES: Readonly<Record<string, string>> = {
   node_paused: "Your PC was paused.",
   node_disconnected: "Your PC lost its connection during the answer.",
   queue_full: "Too many requests were already waiting.",
+  key_queue_full: "Too many requests of this API key were already waiting.",
   queue_timeout: "It waited too long for its turn.",
   rate_limited: "The API key sent too many requests in a minute.",
   quota_exceeded: "The API key had used up its tokens for the month.",

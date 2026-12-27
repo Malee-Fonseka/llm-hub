@@ -331,14 +331,16 @@ Background: idea [05](ideas/05-concurrency-and-parallelism.md).
   - The hub starts requests together only for the same model and context length (ARCH §3), from Ollama's source (0.40.22,
     `server/sched.go`): any other one makes Ollama wait for all running answers and load again.
   - Queue length and time limits are unchanged. Tested with a simulated PC, not yet on a graphics card.
-- **For 11.4:** whether 8 waiting places and 120 s to the first token still fit with 4 at once. `pnpm load:test` still expects 1.
+- **For 11.4:** whether 8 waiting places and 120 s to the first token still fit with 4 at once. `pnpm load:test` still expects 1; it
+  uses one key, so it fills that key's 4 places, not all 8.
 
 ### 11.3 Fairness and quota
-- **Fairness (D25):** count waiting requests per key in `admit`. Refuse with 429 or 503? Decide in the plan; the message
-  has to say that it is this key's share.
-- **Quota (D24):** it is checked before and counted after a request, so parallel ones can pass together. Default:
-  document how large the overrun can be. An exact quota would need a reservation in the hub.
-- **Docs:** API errors, ARCH §3.
+- **As built (2026-12-27):** ARCH §3 "Several API keys" and "Quota". No schema change.
+  - **Fairness (D25):** a key can take 4 of the 8 waiting places, then 429 `key_queue_full`: 429 and not 503, because it is the
+    key that sends too much, not the PC that is busy. The keys also take turns (`hub/queue.ts`): with places alone, a key with
+    long answers would still make another one wait longer than the 60 s of the queue.
+  - **Quota (D24):** unchanged. How far it can be exceeded is written down and tested.
+- **Not built:** a place kept free for chats. Two busy keys can fill all 8 places, and then a chat gets `queue_full`.
 
 ### 11.4 Measure
 - **Approach:** extend `pnpm load:test` with the number of parallel requests. Note tokens per second for one request and in
