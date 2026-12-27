@@ -47,6 +47,13 @@ const parallelRequests = z
   .transform(Number)
   .pipe(z.number().min(1, wholeNumber).max(CONCURRENCY_MAX, wholeNumber));
 
+const portNumber = { error: "must be a port number from 1 to 65535" };
+const localPort = z
+  .string()
+  .regex(/^\d{1,5}$/, portNumber)
+  .transform(Number)
+  .pipe(z.number().min(1, portNumber).max(65_535, portNumber));
+
 /** The connector's environment (LOCAL_NODE.md §2). */
 const envSchema = z.object({
   HUB_URL: hubUrl,
@@ -57,6 +64,8 @@ const envSchema = z.object({
   MODEL_SOURCES: modelSources.default([]),
   PARALLEL_REQUESTS: parallelRequests.default(1),
   HISTORY_FILE: z.string().optional(),
+  LOCAL_PORT: localPort.optional(),
+  LOCAL_ADDRESS: z.enum(["127.0.0.1", "0.0.0.0"]).default("127.0.0.1"),
 });
 
 export interface Config {
@@ -69,6 +78,10 @@ export interface Config {
   readonly parallelRequests: number;
   /** The SQLite file of the history on the PC; without it, none is stored. */
   readonly historyFile: string | undefined;
+  /** The port of the local page; without it, none is opened. */
+  readonly localPort: number | undefined;
+  /** `0.0.0.0` is for a container, where Docker decides who can reach the port. */
+  readonly localAddress: string;
 }
 
 export type ConfigResult =
@@ -101,6 +114,8 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): C
       modelSources: e.MODEL_SOURCES,
       parallelRequests: e.PARALLEL_REQUESTS,
       historyFile: e.HISTORY_FILE,
+      localPort: e.LOCAL_PORT,
+      localAddress: e.LOCAL_ADDRESS,
     },
   };
 }

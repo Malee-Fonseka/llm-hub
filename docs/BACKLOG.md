@@ -364,14 +364,13 @@ Background: idea [07](ideas/07-local-live-dashboard.md), version A. ADR-020.
   run: adding up 100,000 rows took about 35 ms.
 
 ### 12.2 Local server in the connector
-- **Approach:** Node's own `http` module. Only `GET`, no CORS headers. Answers only when `Host` is a local name with the
-  right port (protects against DNS rebinding), and refuses requests that come from another site (`Origin`,
-  `Sec-Fetch-Site`). Same security headers as the web app. `/live` as server-sent events, `/history` as JSON.
-- **Live values:** read the GPU every second only while somebody is connected; one reader for all, a limit on
-  connections.
-- **In the container** it has to listen on all addresses, because Docker forwards the port. So the `Host` check matters,
-  and the Compose file must publish it on `127.0.0.1` only.
-- **Tests:** each refusal; works while the hub cannot be reached; closes with the connector.
+- **As built (2026-12-27):** API §5, SEC §12; `apps/connector/src/local/`. Off without `LOCAL_PORT`.
+  - **Checked in a browser:** a page on another port could read nothing with `fetch`, `no-cors`, `POST`, `EventSource`, a
+    script or a frame, and a foreign name for the PC got 403.
+  - **Charts are added up in the connector's own thread:** with 200,000 requests, 30 days took about 0.4 s, 7 days under 0.1 s.
+    So a result is kept for a minute. If that is ever too slow, move it to a worker thread.
+- **For 12.3:** the page itself must also open when somebody follows a link to it from another website: a browser then sends
+  `Sec-Fetch-Site: cross-site`. Allow that for the page only, which holds no numbers, never for `/live` and `/history`.
 
 ### 12.3 The page
 - **Suggested:** one small static page without a framework, charts as SVG, built into the connector's bundle. Look at the
@@ -381,6 +380,8 @@ Background: idea [07](ideas/07-local-live-dashboard.md), version A. ADR-020.
 - **Later, not now:** a pause button. The pause belongs to the hub, so it needs a protocol change.
 
 ### 12.4 Ship it
+- **Settings:** `LOCAL_ADDRESS=0.0.0.0` in the container, and the same port number inside and outside: `Host` is compared with
+  the one inside.
 - **Approach:** port in `docker-compose.yml` (the volume is there since 12.1), a setting to turn it off, a CI check that the port is bound to
   `127.0.0.1`. SEC §12, NODE §2 and §7, README.
 - **Check by hand:** network cable pulled; another website open in the same browser; another device in the same network.

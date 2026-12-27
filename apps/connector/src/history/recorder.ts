@@ -1,5 +1,6 @@
 import { FailureLog, type Logger } from "../log.js";
 import type { GpuProbe, GpuReading } from "../metrics/nvidia-smi.js";
+import type { ChartDays, Charts } from "./charts.js";
 import {
   HistoryStore,
   isBroken,
@@ -61,6 +62,20 @@ export class HistoryRecorder {
     this.write((store) => {
       store.addReading(this.readAt, reading);
     });
+  }
+
+  /** Undefined when there is no history, or it cannot be read. */
+  charts(days: ChartDays, offsetMin: number): Charts | undefined {
+    if (this.store === undefined) return undefined;
+    try {
+      const charts = this.store.charts(this.now(), days, offsetMin);
+      this.failures.ok("read", "the history can be read again");
+      return charts;
+    } catch (error) {
+      this.failures.fail("read", { sqlite: sqliteCode(error) }, "could not read the history file");
+      if (isBroken(error)) this.close();
+      return undefined;
+    }
   }
 
   stop(): void {

@@ -38,7 +38,7 @@ flowchart LR
 | **NodeHub DO** (one instance, `idFromName("primary")`) | Accept the connector WebSocket; node presence + metrics; request queue + concurrency; per-key rate limits; pause state; route frames by request/op id; enforce timeouts; encode the answer and write its log row (ADR-015) | Authenticate end users |
 | **D1** | Admin, sessions, apps, keys, models config, aliases, usage logs, chat history, audit | Hold live node state |
 | **SPA** | Dashboard, apps & keys, models, logs, chat, settings | Store secrets (API keys are shown once, never persisted client-side) |
-| **Connector** | Maintain hub connection; run inference via engine adapter; model ops; collect GPU metrics; keep a history of numbers on the PC | Accept inbound connections; expose Ollama |
+| **Connector** | Maintain hub connection; run inference via engine adapter; model ops; collect GPU metrics; keep a history of numbers on the PC; serve them to this PC, if switched on (API §5) | Accept connections from other devices; expose Ollama |
 | **Ollama** | Load models and generate tokens on the GPU | Be reachable from outside the PC |
 
 **SPA routes** (task 2.6, `apps/web/src/router.tsx`): `/login`, `/login/enroll`, `/login/verify`

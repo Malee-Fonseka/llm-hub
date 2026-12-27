@@ -414,6 +414,8 @@ export function testConfig(hubUrl: string, ollamaUrl: string): Config {
     modelSources: [],
     parallelRequests: 1,
     historyFile: undefined,
+    localPort: undefined,
+    localAddress: "127.0.0.1",
   };
 }
 

@@ -24,6 +24,7 @@ describe("config", () => {
         logLevel: "info",
         modelSources: [],
         parallelRequests: 1,
+        localAddress: "127.0.0.1",
       },
     });
   });
@@ -40,6 +41,21 @@ describe("config", () => {
         problems: [expect.stringMatching(/^MODEL_SOURCES: must be host names/)],
       });
     }
+  });
+
+  it("opens the local page only with a port, and for this PC unless told otherwise", () => {
+    const read = (more: Record<string, string>) => loadConfig({ ...base, ...more });
+    expect(read({})).toMatchObject({ config: { localPort: undefined, localAddress: "127.0.0.1" } });
+    expect(read({ LOCAL_PORT: "8799", LOCAL_ADDRESS: "0.0.0.0" })).toMatchObject({
+      config: { localPort: 8799, localAddress: "0.0.0.0" },
+    });
+    for (const LOCAL_PORT of ["0", "65536", "-1", "80a"]) {
+      expect(read({ LOCAL_PORT })).toEqual({
+        ok: false,
+        problems: ["LOCAL_PORT: must be a port number from 1 to 65535"],
+      });
+    }
+    expect(read({ LOCAL_ADDRESS: "192.168.1.2" })).toMatchObject({ ok: false });
   });
 
   it("stores a history only when it knows where", () => {

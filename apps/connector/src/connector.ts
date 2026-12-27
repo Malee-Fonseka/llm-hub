@@ -11,6 +11,8 @@ import {
   type HubClientOutcome,
 } from "./hub/client.js";
 import { InferenceRunner } from "./inference/runner.js";
+import { LiveFeed, RecentErrors } from "./local/live.js";
+import { startLocalServer, type LocalServer } from "./local/server.js";
 import type { Logger } from "./log.js";
 import { GpuProbe, runNvidiaSmi, type RunNvidiaSmi } from "./metrics/nvidia-smi.js";
 import { NodeReporter } from "./metrics/reporter.js";
@@ -39,6 +41,8 @@ export interface RunningConnector {
   readonly client: HubClient;
   readonly dispatcher: Dispatcher;
   readonly runner: InferenceRunner;
+  /** Undefined without `LOCAL_PORT`. */
+  readonly local: LocalServer | undefined;
   /** Resolves with the process exit code once the connector is finished. */
   readonly done: Promise<number>;
   /** SIGTERM / SIGINT: abort in-flight work, close with 1000, finish with exit code 0. */
@@ -75,12 +79,16 @@ export function startConnector(config: Config, deps: ConnectorDeps): RunningConn
   const dispatcher = new Dispatcher(log);
   const gpu = new GpuProbe(deps.runNvidiaSmi ?? runNvidiaSmi, log);
   const engine = deps.engine ?? new OllamaAdapter(config.ollamaUrl, log);
+  const errors = new RecentErrors();
   const client = new HubClient({
     url: config.hubUrl,
     token: config.nodeToken,
     hello: () => buildHello(config, log, gpu),
     dispatcher,
     log,
+    onEnd: (code) => {
+      errors.add({ at: Date.now(), source: "hub", code: String(code) });
+    },
     ...deps.clientOptions,
   });
 
@@ -95,8 +103,33 @@ export function startConnector(config: Config, deps: ConnectorDeps): RunningConn
     engine,
     send: (frame) => client.send(frame),
     log,
-    onEnd: (end) => history?.request(end),
+    onEnd: (end) => {
+      history?.request(end);
+      if (/^[A-Z]/.test(end.outcome)) {
+        errors.add({ at: Date.now(), source: "request", code: end.outcome, model: end.model });
+      }
+    },
   });
+  const local =
+    config.localPort === undefined
+      ? undefined
+      : startLocalServer({
+          port: config.localPort,
+          address: config.localAddress,
+          live: new LiveFeed({
+            gpu: () => gpu.read(),
+            // The reports to the hub log it when Ollama does not answer; the page shows it.
+            loaded: () => engine.loadedModels().catch(() => null),
+            now: () => ({
+              at: Date.now(),
+              hub: client.status,
+              running: runner.running,
+              errors: errors.list,
+            }),
+          }),
+          charts: (days, offsetMin) => history?.charts(days, offsetMin),
+          log,
+        });
   dispatcher.on("inference.request", (frame) => {
     runner.handleRequest(frame);
   });
@@ -164,6 +197,7 @@ export function startConnector(config: Config, deps: ConnectorDeps): RunningConn
   let finish: ((code: number) => void) | undefined;
   const done = new Promise<number>((resolve) => {
     finish = (code) => {
+      local?.close();
       history?.stop();
       resolve(code);
     };
@@ -203,6 +237,7 @@ export function startConnector(config: Config, deps: ConnectorDeps): RunningConn
     client,
     dispatcher,
     runner,
+    local,
     done,
     shutdown(signal: string) {
       log.info({ signal }, "shutting down");

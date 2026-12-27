@@ -19,6 +19,14 @@ export interface InferenceRunnerDeps {
   readonly now?: () => number;
 }
 
+export interface RunningRequest {
+  readonly model: string;
+  readonly startedAt: number;
+  readonly firstTokenAt: number | null;
+  /** Ollama counts the tokens only at the end: about one piece per token. */
+  readonly pieces: number;
+}
+
 /** What `drop` cannot know by itself. */
 type End = Pick<RequestEnd, "outcome"> & Partial<RequestEnd>;
 
@@ -27,6 +35,8 @@ interface Job {
   readonly controller: AbortController;
   readonly startedAt: number;
   firstTokenAt?: number;
+  /** Parts of the answer so far, about one per token. */
+  pieces: number;
   /** Set once the terminal frame was sent, or the job was dropped. Nothing is sent after that. */
   finished: boolean;
 }
@@ -57,6 +67,16 @@ export class InferenceRunner {
     return this.jobs.size;
   }
 
+  /** What runs right now, oldest first. */
+  get running(): RunningRequest[] {
+    return [...this.jobs.values()].map(({ model, startedAt, firstTokenAt, pieces }) => ({
+      model,
+      startedAt,
+      firstTokenAt: firstTokenAt ?? null,
+      pieces,
+    }));
+  }
+
   handleRequest(frame: HubFrameOf<"inference.request">): void {
     const { id, payload } = frame;
     if (this.jobs.has(id)) {
@@ -78,6 +98,7 @@ export class InferenceRunner {
       model: payload.model,
       controller: new AbortController(),
       startedAt: this.now(),
+      pieces: 0,
       finished: false,
     };
     this.jobs.set(id, job);
@@ -126,6 +147,7 @@ export class InferenceRunner {
         if (job.finished) break;
         if (chunk.type === "delta") {
           job.firstTokenAt ??= this.now();
+          job.pieces += 1;
           coalescer.push(chunk);
           continue;
         }

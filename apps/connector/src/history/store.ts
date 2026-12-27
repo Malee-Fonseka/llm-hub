@@ -1,6 +1,7 @@
 import { existsSync, renameSync } from "node:fs";
 import { DatabaseSync, type StatementSync } from "node:sqlite";
 import type { GpuReading } from "../metrics/nvidia-smi.js";
+import { readCharts, type ChartDays, type Charts } from "./charts.js";
 
 // The history on the PC (DATA_MODEL "History on the PC"). Numbers, model names and codes only: never
 // add a column for text of a prompt, an answer or an error.
@@ -140,6 +141,10 @@ export class HistoryStore {
     this.db
       .prepare("DELETE FROM requests WHERE id <= (SELECT max(id) FROM requests) - ?")
       .run(maxRequests);
+  }
+
+  charts(now: number, days: ChartDays, offsetMin: number): Charts {
+    return readCharts(this.db, now, days, offsetMin);
   }
 
   close(): void {

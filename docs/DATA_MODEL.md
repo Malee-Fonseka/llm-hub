@@ -330,7 +330,7 @@ Key-value via `ctx.storage` (SQLite-backed DO). Not in D1 because it is hub-loca
 
 Not in D1: an SQLite file that the connector writes on the PC (task 12.1, `apps/connector/src/history/`). It holds numbers,
 model names and codes, **never** prompts, answers, error texts, application names or keys. It is for the local dashboard
-(phase 12); nothing reads it yet. `PRAGMA user_version` is 1.
+(phase 12); the connector's local server reads it (API §5). `PRAGMA user_version` is 1.
 
 **`requests`:** one row for each request that was started on the PC, written when it ends.
 

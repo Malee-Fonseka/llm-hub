@@ -12,6 +12,8 @@ Base URL: `https://llm-hub.<account>.workers.dev` (local: `http://localhost:8787
 | `/node/connect` | `Authorization: Bearer <NODE_TOKEN>` | The connector (WebSocket upgrade) |
 | `/health` | none | Uptime checks |
 
+The connector has a small server of its own on the PC (§5).
+
 Every response carries `x-request-id`. All timestamps in `/api` responses are epoch ms.
 
 ---
@@ -441,3 +443,55 @@ open socket.
 ## 4. Health
 
 `GET /health` → `{ "status": "ok" }`. Deliberately reveals nothing about the node.
+
+## 5. Local server on the PC
+
+Served by the **connector**, not by the cloud, for the local dashboard (phase 12; the page itself is not built yet). It is
+off unless `LOCAL_PORT` is set (LOCAL_NODE §2): `http://localhost:<LOCAL_PORT>`. Only `GET`, no login, numbers and codes
+only. Who may read is in SECURITY §12. Errors look like those of `/api`:
+
+| Status | `code` | When |
+|---|---|---|
+| 400 | `invalid_request` | `/history` with other values than below |
+| 403 | `forbidden` | not opened as `localhost`, `127.0.0.1` or `[::1]` with the right port, or asked by another website |
+| 404 / 405 | `not_found` / `method_not_allowed` | |
+| 503 | `too_many_viewers` | 8 streams of `/live` are open |
+| 503 | `no_history` | there is no `HISTORY_FILE`, or it cannot be read |
+
+**`GET /live`**: server-sent events, one `data:` line per second. The card and Ollama are asked only while somebody watches,
+once for all. A viewer that leaves more than 256 KB unread is dropped.
+
+```json
+{
+  "at": 1798344864904,
+  "hub": { "state": "connected", "since": 1798344838966 },
+  "gpu": { "name": "…", "utilPct": 97, "vramUsedMb": 1749, "vramTotalMb": 4096, "tempC": 61, "powerW": 40 },
+  "loaded": [{ "name": "qwen3:1.7b", "vramMb": 1628, "expiresAt": 1798345164904 }],
+  "running": [{ "model": "qwen3:1.7b", "startedAt": 1798344863000, "firstTokenAt": 1798344863120, "pieces": 190 }],
+  "errors": [{ "at": 1798344830000, "source": "hub", "code": "1006", "count": 3 }]
+}
+```
+
+- `hub.state`: `connecting`, `connected`, or `replaced` (another connector took the place). Whether llm-hub is paused is not
+  known here.
+- `gpu` is null when the card cannot be read, `loaded` when Ollama does not answer; both also in the first second. Values
+  that the card does not report are left out.
+- `pieces`: parts of the answer so far, about one per token. Ollama gives the exact number only at the end.
+- `errors`: the last 10 since the start, newest first; the same one in a row is counted. `source: "request"` has an error
+  code and the `model`, `"hub"` the close code of the connection or the HTTP status.
+
+**`GET /history?days=1|7|30&offset=<minutes>`**: the numbers for the charts, from DATA_MODEL "History on the PC". `offset` is how
+far the viewer's clock is ahead of UTC (-840 to 840, 0 if left out), so that a day begins at midnight. The result is kept
+for a minute.
+
+| `days` | One step | One step of `gpu` |
+|---|---|---|
+| 1 | 1 hour | 5 minutes |
+| 7 | 6 hours | 1 hour |
+| 30 | 1 day | 6 hours |
+
+Answer: `{ from, to, stepMs, gpuStepMs, tokens, firstToken, gpu }`. The last step is the running one. `at` is the start of a
+step, and steps without numbers are left out.
+- `tokens`: `{ at, model, requests, promptTokens, completionTokens }`. `requests` counts failed and cancelled ones too.
+- `firstToken`: `{ at, typicalMs, slowestMs }`, from the request's arrival on the PC. Typical is the median.
+- `gpu`: `{ at, utilPct, vramUsedMb, vramTotalMb, tempC, powerW }`, the highest values; null when unknown.

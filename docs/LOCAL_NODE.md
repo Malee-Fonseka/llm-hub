@@ -56,6 +56,14 @@ Both restart by themselves when they crash and after a reboot (§3), and keep at
 | `PARALLEL_REQUESTS` | `1` | Requests that the PC answers at once, 1 to 8 (§5). Ollama gets the same number |
 | `LOG_LEVEL` | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent` |
 
+Two more are for the local dashboard, which is still being built. Outside Docker, the connector then answers on this PC
+(API §5). In Docker they have no use yet: `docker-compose.yml` publishes no port.
+
+| Variable | Default | Notes |
+|---|---|---|
+| `LOCAL_PORT` | (none) | The port on this PC. Without it, none is opened. If it is taken, the connector says so in its log and works on without |
+| `LOCAL_ADDRESS` | `127.0.0.1` | `0.0.0.0` only in a container |
+
 A wrong setting stops the connector with a message that names it. How often it reports the load is set by the hub.
 
 **History.** For 30 days the connector keeps numbers about each request (when, which model, tokens, times, how it ended)

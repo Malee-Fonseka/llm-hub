@@ -47,6 +47,8 @@ export interface HubClientOptions {
   readonly hello: () => Promise<HelloPayload>;
   readonly dispatcher: Dispatcher;
   readonly log: Logger;
+  /** A connection, or an attempt to connect, ended: its close code or the HTTP status. */
+  readonly onEnd?: (code: number) => void;
   readonly random?: () => number;
   readonly timings?: Partial<HubClientTimings>;
 }
@@ -82,12 +84,19 @@ export function sessionAction(end: Pick<SessionEnd, "code" | "httpStatus">): Clo
   return closeAction(end.code);
 }
 
+export interface HubStatus {
+  /** `replaced`: another connector took the place, and this one waits to be restarted. */
+  readonly state: "connecting" | "connected" | "replaced";
+  readonly since: number;
+}
+
 /** Holds the one WebSocket to the hub and reconnects it (CONNECTOR_PROTOCOL.md §1–§3). */
 export class HubClient {
   private readonly timings: HubClientTimings;
   private readonly random: () => number;
   private socket: WebSocket | undefined;
   private ready = false;
+  private current: HubStatus = { state: "connecting", since: Date.now() };
   private stopping = false;
   private wakeSleep: (() => void) | undefined;
 
@@ -101,6 +110,10 @@ export class HubClient {
     return this.ready;
   }
 
+  get status(): HubStatus {
+    return this.current;
+  }
+
   /** Connects and reconnects until a close code says otherwise or `stop()` is called. */
   async run(): Promise<HubClientOutcome> {
     const { log } = this.options;
@@ -110,6 +123,7 @@ export class HubClient {
       // stop() may have run while we awaited; read the field through a call so TS does not narrow it.
       if (this.isStopping()) break;
 
+      this.options.onEnd?.(end.httpStatus ?? end.code);
       const action = sessionAction(end);
       const details = { code: end.code, reason: end.reason, httpStatus: end.httpStatus };
       if (action === "exit") {
@@ -117,6 +131,7 @@ export class HubClient {
         return { kind: "exit", code: end.httpStatus ?? end.code, reason: end.reason };
       }
       if (action === "stay_down") {
+        this.current = { state: "replaced", since: Date.now() };
         log.warn(details, "replaced by a newer connector; not reconnecting until restarted");
         return { kind: "stay_down" };
       }
@@ -257,6 +272,7 @@ export class HubClient {
               clearTimeout(ackTimer);
               readyAt = Date.now();
               this.ready = true;
+              this.current = { state: "connected", since: readyAt };
               log.info({ config: result.frame.payload.config }, "hub accepted hello");
             }
             dispatcher.dispatch(result.frame);
@@ -272,6 +288,7 @@ export class HubClient {
       socket.on("close", (code, reasonBuffer) => {
         heartbeat.stop();
         clearTimeout(ackTimer);
+        if (this.ready) this.current = { state: "connecting", since: Date.now() };
         this.ready = false;
         this.socket = undefined;
         dispatcher.disconnected();
