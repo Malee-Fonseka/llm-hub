@@ -1,7 +1,7 @@
-# The node: Ollama + connector on the PC (LOCAL_NODE.md §2).
+# The node: Ollama + connector on the PC (docs/guides/connect-pc.md).
 #   cp infra/node/.env.example infra/node/.env   # then fill it in
 #   docker compose -f infra/node/docker-compose.yml up -d --build
-# Images are pinned by digest: a tag can be moved to other content. How to update one: LOCAL_NODE.md §2.
+# Images are pinned by digest: a tag can be moved to other content. How to update one: docs/guides/connect-pc.md §7.
 # The local dashboard: http://localhost:8790, on this PC only.
 # Debug only: publish Ollama on 127.0.0.1:11434 with `--profile debug`.
 name: llm-hub-node
@@ -123,5 +123,5 @@ volumes:
     # Fixed name: the models stay when the project or its folder gets another name.
     name: llm-hub-ollama
   history:
-    # Numbers of the last 30 days (LOCAL_NODE.md §2), never prompts or answers.
+    # Numbers of the last 30 days (docs/reference/data-model.md), never prompts or answers.
     name: llm-hub-history

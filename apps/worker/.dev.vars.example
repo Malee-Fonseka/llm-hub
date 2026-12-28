@@ -1,4 +1,4 @@
-# Copy to apps/worker/.dev.vars (git-ignored) for `pnpm dev`. Reference: docs/SECURITY.md §6–7.
+# Copy to apps/worker/.dev.vars (git-ignored) for `pnpm dev`. Reference: docs/reference/security.md §6–7.
 # Same value as NODE_TOKEN in apps/connector/.env; at least 32 characters.
 # Generate: openssl rand -base64 48
 NODE_TOKEN=

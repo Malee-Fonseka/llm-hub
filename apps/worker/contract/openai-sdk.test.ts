@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { keyUsageMonthly } from "../src/db/schema.js";
 import { usageMonth } from "../src/services/usage.js";
 import { FakeNode } from "./fake-node.js";
-import { ALIAS, MODEL, OTHER_MODEL, startWorker } from "./harness.js";
+import { ALIAS, MODEL, OTHER_MODEL, startHub } from "./harness.js";
 
 // Contract test (task 3.9, ADR-008): the official OpenAI SDK against the real Worker over HTTP,
 // with the owner's PC played by `FakeNode`. What matters here is what the SDK makes of our
@@ -14,24 +14,24 @@ const PIECES = ["Hel", "lo ", "wörld ", "👋🏽", " €5"];
 const TEXT = PIECES.join("");
 const messages = [{ role: "user" as const, content: "Say hello" }];
 
-let worker: Awaited<ReturnType<typeof startWorker>>;
+let hub: Awaited<ReturnType<typeof startHub>>;
 let node: FakeNode;
 let openai: OpenAI;
 let owner: Record<string, string>;
 
 /** No automatic retries, so that a test sees the first answer. */
 const clientFor = (apiKey: string) =>
-  new OpenAI({ apiKey, baseURL: new URL("/v1", worker.url).href, maxRetries: 0 });
+  new OpenAI({ apiKey, baseURL: new URL("/v1", hub.url).href, maxRetries: 0 });
 
 beforeAll(async () => {
-  worker = await startWorker();
-  openai = clientFor((await worker.createKey()).key);
-  owner = await worker.signIn();
+  hub = await startHub();
+  openai = clientFor((await hub.createKey()).key);
+  owner = await hub.signIn();
 }, 60_000);
-afterAll(() => worker.close());
+afterAll(() => hub.close());
 
 beforeEach(async () => {
-  node = await FakeNode.connect(worker.url, worker.nodeToken);
+  node = await FakeNode.connect(hub.url, hub.nodeToken);
 });
 afterEach(() => node.drop());
 
@@ -94,7 +94,7 @@ describe("a normal answer", () => {
 
 describe("an alias with the name of an OpenAI model", () => {
   it.each(["gpt-4o-mini", "gpt-4.1-mini"])("is answered by the owner's model: %s", async (name) => {
-    const address = new URL(`/api/aliases/${name}`, worker.url);
+    const address = new URL(`/api/aliases/${name}`, hub.url);
     const body = JSON.stringify({ modelName: OTHER_MODEL });
     const set = await fetch(address, { method: "PUT", headers: owner, body });
     expect(set.status).toBe(200);
@@ -202,10 +202,10 @@ describe("errors", () => {
   });
 
   it("401 for a wrong, revoked or expired key", async () => {
-    const revoked = await worker.createKey();
-    await worker.revokeKey(revoked.id);
+    const revoked = await hub.createKey();
+    await hub.revokeKey(revoked.id);
     const weekAgo = Date.now() - 7 * DAY_MS;
-    const expired = await worker.createKey({ expiresAt: weekAgo + DAY_MS }, weekAgo);
+    const expired = await hub.createKey({ expiresAt: weekAgo + DAY_MS }, weekAgo);
     const last = revoked.key.endsWith("A") ? "E" : "A";
     const wrong = `${revoked.key.slice(0, -1)}${last}`;
 
@@ -217,7 +217,7 @@ describe("errors", () => {
   });
 
   it("403 for a model the key may not use", async () => {
-    const { key } = await worker.createKey({ allowedModels: [OTHER_MODEL] });
+    const { key } = await hub.createKey({ allowedModels: [OTHER_MODEL] });
     const error = await failure(ask(clientFor(key)));
     expect(error).toBeInstanceOf(OpenAI.PermissionDeniedError);
     expect(error.code).toBe("model_not_allowed");
@@ -230,7 +230,7 @@ describe("errors", () => {
   });
 
   it("429 for too many requests, with Retry-After", async () => {
-    const { key } = await worker.createKey({ rpmLimit: 1 });
+    const { key } = await hub.createKey({ rpmLimit: 1 });
     const client = clientFor(key);
     const first = ask(client);
     await node.answer("Hi");
@@ -242,11 +242,9 @@ describe("errors", () => {
   });
 
   it("429 when the monthly quota is used up", async () => {
-    const { key, id } = await worker.createKey({ monthlyTokenQuota: 100 });
+    const { key, id } = await hub.createKey({ monthlyTokenQuota: 100 });
     const month = usageMonth(Date.now());
-    await worker.db
-      .insert(keyUsageMonthly)
-      .values({ apiKeyId: id, month, requests: 1, tokens: 100 });
+    await hub.db.insert(keyUsageMonthly).values({ apiKeyId: id, month, requests: 1, tokens: 100 });
     const error = await failure(ask(clientFor(key)));
     expect(error).toBeInstanceOf(OpenAI.RateLimitError);
     expect(error.code).toBe("quota_exceeded");

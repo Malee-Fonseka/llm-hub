@@ -30,6 +30,7 @@ import type { Clock, Crypto, HubClient, IdGen } from "./services/ports.js";
 import { RetentionService } from "./services/retention.js";
 import { SessionService } from "./services/sessions.js";
 import { UsageReportService } from "./services/usage-report.js";
+import type { Settings } from "./settings.js";
 
 // Wiring: builds services from a request's env and the app's adapters (ARCHITECTURE §6).
 // Construction is cheap (no I/O), so it happens per request.
@@ -40,7 +41,7 @@ export interface CoreDeps {
   readonly crypto: Crypto;
 }
 
-export function sessionService(env: Env, deps: CoreDeps): SessionService {
+export function sessionService(env: Settings, deps: CoreDeps): SessionService {
   return new SessionService({
     sessions: new SessionRepository(dbFor(env.DB)),
     crypto: deps.crypto,
@@ -48,7 +49,7 @@ export function sessionService(env: Env, deps: CoreDeps): SessionService {
   });
 }
 
-export function authService(env: Env, deps: CoreDeps): AuthService {
+export function authService(env: Settings, deps: CoreDeps): AuthService {
   const db = dbFor(env.DB);
   return new AuthService({
     admins: new AdminRepository(db),
@@ -63,7 +64,7 @@ export function authService(env: Env, deps: CoreDeps): AuthService {
   });
 }
 
-export function modelService(env: Env, deps: CoreDeps, hub: HubClient): ModelService {
+export function modelService(env: Settings, deps: CoreDeps, hub: HubClient): ModelService {
   const db = dbFor(env.DB);
   return new ModelService({
     models: new ModelRepository(db),
@@ -75,7 +76,7 @@ export function modelService(env: Env, deps: CoreDeps, hub: HubClient): ModelSer
   });
 }
 
-export function modelOpsService(env: Env, deps: CoreDeps, hub: HubClient): ModelOpsService {
+export function modelOpsService(env: Settings, deps: CoreDeps, hub: HubClient): ModelOpsService {
   const db = dbFor(env.DB);
   return new ModelOpsService({
     models: modelService(env, deps, hub),
@@ -87,7 +88,7 @@ export function modelOpsService(env: Env, deps: CoreDeps, hub: HubClient): Model
   });
 }
 
-export function nodeService(env: Env, deps: CoreDeps, hub: HubClient): NodeService {
+export function nodeService(env: Settings, deps: CoreDeps, hub: HubClient): NodeService {
   return new NodeService({
     hub,
     audit: new AuditRepository(dbFor(env.DB)),
@@ -96,7 +97,7 @@ export function nodeService(env: Env, deps: CoreDeps, hub: HubClient): NodeServi
   });
 }
 
-export function appService(env: Env, deps: CoreDeps): AppService {
+export function appService(env: Settings, deps: CoreDeps): AppService {
   const db = dbFor(env.DB);
   return new AppService({
     apps: new ApplicationRepository(db),
@@ -106,7 +107,7 @@ export function appService(env: Env, deps: CoreDeps): AppService {
   });
 }
 
-export function keyService(env: Env, deps: CoreDeps): KeyService {
+export function keyService(env: Settings, deps: CoreDeps): KeyService {
   const db = dbFor(env.DB);
   return new KeyService({
     apps: new ApplicationRepository(db),
@@ -121,13 +122,13 @@ export function keyService(env: Env, deps: CoreDeps): KeyService {
   });
 }
 
-export const usageReportService = (env: Env): UsageReportService =>
+export const usageReportService = (env: Settings): UsageReportService =>
   new UsageReportService(new UsageReportRepository(dbFor(env.DB)));
 
-export const auditService = (env: Env): AuditService =>
+export const auditService = (env: Settings): AuditService =>
   new AuditService(new AuditRepository(dbFor(env.DB)));
 
-export function apiKeyAuthenticator(env: Env, deps: CoreDeps): ApiKeyAuthenticator {
+export function apiKeyAuthenticator(env: Settings, deps: CoreDeps): ApiKeyAuthenticator {
   return new ApiKeyAuthenticator({
     keys: new ApiKeyRepository(dbFor(env.DB)),
     crypto: deps.crypto,
@@ -136,11 +137,11 @@ export function apiKeyAuthenticator(env: Env, deps: CoreDeps): ApiKeyAuthenticat
   });
 }
 
-export const retentionService = (env: Env, deps: Pick<CoreDeps, "clock">): RetentionService =>
+export const retentionService = (env: Settings, deps: Pick<CoreDeps, "clock">): RetentionService =>
   new RetentionService({ store: new RetentionRepository(dbFor(env.DB)), clock: deps.clock });
 
 export function chatService(
-  env: Env,
+  env: Settings,
   deps: CoreDeps,
   hub: HubClient,
   refusals: RateLimiter,
@@ -157,7 +158,7 @@ export function chatService(
   });
 }
 
-export const presetService = (env: Env, deps: CoreDeps): PresetService =>
+export const presetService = (env: Settings, deps: CoreDeps): PresetService =>
   new PresetService({
     presets: new PresetRepository(dbFor(env.DB)),
     clock: deps.clock,
@@ -165,7 +166,7 @@ export const presetService = (env: Env, deps: CoreDeps): PresetService =>
   });
 
 export function inferenceService(
-  env: Env,
+  env: Settings,
   deps: CoreDeps,
   hub: HubClient,
   refusals: RateLimiter,

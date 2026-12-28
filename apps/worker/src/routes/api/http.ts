@@ -106,7 +106,7 @@ export function readParam<T>(c: Context<AppEnv>, name: string, schema: z.ZodType
 
 export function requestInfo(c: Context<AppEnv>): RequestInfo {
   return {
-    ip: c.req.header("cf-connecting-ip") ?? "unknown",
+    ip: c.get("visit").ip ?? "unknown",
     userAgent: c.req.header("user-agent"),
     knownBrowser: getCookie(c, KNOWN_BROWSER_COOKIE),
   };

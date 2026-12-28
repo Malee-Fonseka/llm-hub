@@ -7,27 +7,27 @@ import { hashPassword } from "../src/lib/password.js";
 import { hotp, totpCounter } from "../src/lib/totp.js";
 import { AdminRepository } from "../src/repositories/admin.js";
 import { FakeNode } from "./fake-node.js";
-import { ALIAS, MODEL, OTHER_MODEL, startWorker } from "./harness.js";
+import { ALIAS, MODEL, OTHER_MODEL, startHub } from "./harness.js";
 
 // Attacks on the real Worker over HTTP that have to stay without success (SECURITY §1, task 10.2).
 
 const PASSWORD = "PASSWORD-TEXT-1234";
 const HIDDEN_MODEL = "hidden:1b";
 
-let worker: Awaited<ReturnType<typeof startWorker>>;
+let hub: Awaited<ReturnType<typeof startHub>>;
 beforeAll(async () => {
-  worker = await startWorker();
-  await new AdminRepository(worker.db).create({
+  hub = await startHub();
+  await new AdminRepository(hub.db).create({
     id: "0193e7a0-0000-7000-8000-000000000001",
     username: "owner",
     passwordHash: await hashPassword(PASSWORD),
     now: Date.now(),
   });
-  await worker.db
+  await hub.db
     .insert(models)
     .values({ name: HIDDEN_MODEL, installed: true, exposed: false, updatedAt: Date.now() });
 }, 60_000);
-afterAll(() => worker.close());
+afterAll(() => hub.close());
 
 interface Call {
   readonly body?: object;
@@ -36,13 +36,13 @@ interface Call {
 }
 
 async function api(method: "GET" | "POST", path: string, { body = {}, cookie, ip }: Call = {}) {
-  const response = await fetch(new URL(path, worker.url), {
+  const response = await fetch(new URL(path, hub.url), {
     method,
     headers: {
-      Origin: worker.url.origin,
+      Origin: hub.origin,
       "Content-Type": "application/json",
       ...(cookie === undefined ? {} : { Cookie: `__Host-session=${cookie}` }),
-      ...(ip === undefined ? {} : { "CF-Connecting-IP": ip }),
+      ...(ip === undefined ? {} : hub.from(ip)),
     },
     ...(method === "GET" ? {} : { body: JSON.stringify(body) }),
   });
@@ -61,7 +61,7 @@ async function passwordOnly(ip: string): Promise<string> {
 }
 
 const ask = (key: string, model: string, stream = false) =>
-  fetch(new URL("/v1/chat/completions", worker.url), {
+  fetch(new URL("/v1/chat/completions", hub.url), {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({ model, stream, messages: [{ role: "user", content: "PROMPT-TEXT" }] }),
@@ -139,7 +139,7 @@ describe("guessing", () => {
     return [count(statuses, 401), count(statuses, 429)];
   };
   const times = <T>(n: number, fn: (i: number) => T) => Array.from({ length: n }, (_, i) => fn(i));
-  beforeEach(() => worker.db.delete(loginAttempts));
+  beforeEach(() => hub.db.delete(loginAttempts));
 
   it("at the same moment gives no extra passwords", async () => {
     const guess = (i: number) =>
@@ -165,7 +165,7 @@ describe("without a login", () => {
   /** `fetch` tidies up paths, `node:http` sends them as they are. */
   const raw = (path: string) =>
     new Promise<{ text: string; location: string | undefined }>((resolve, reject) => {
-      const { hostname, port } = worker.url;
+      const { hostname, port } = hub.url;
       request({ hostname, port, path }, (response) => {
         let text = "";
         response.setEncoding("utf8");
@@ -196,29 +196,29 @@ describe("without a login", () => {
     "%s does not lead to another site",
     async (path) => {
       const { location } = await raw(path);
-      const target = new URL(location ?? "/", worker.url);
-      expect(target.host).toBe(worker.url.host);
+      const target = new URL(location ?? "/", hub.url);
+      expect(target.host).toBe(hub.url.host);
     },
   );
 });
 
 describe("with an API key", () => {
   it("the owner's pages and the PC's address stay closed", async () => {
-    const { key } = await worker.createKey();
+    const { key } = await hub.createKey();
     const headers = { Authorization: `Bearer ${key}`, Cookie: `__Host-session=${key}` };
     for (const path of PRIVATE_PATHS) {
-      expect((await fetch(new URL(path, worker.url), { headers })).status, path).toBe(401);
+      expect((await fetch(new URL(path, hub.url), { headers })).status, path).toBe(401);
     }
-    expect((await fetch(new URL("/node/connect", worker.url), { headers })).ok).toBe(false);
+    expect((await fetch(new URL("/node/connect", hub.url), { headers })).ok).toBe(false);
   });
 
   it("no other model can be used or seen, under any name", async () => {
-    const { key } = await worker.createKey({ allowedModels: [OTHER_MODEL] });
+    const { key } = await hub.createKey({ allowedModels: [OTHER_MODEL] });
     expect((await ask(key, MODEL)).status).toBe(403);
     expect((await ask(key, ALIAS)).status).toBe(403);
     expect((await ask(key, HIDDEN_MODEL)).status).toBe(404);
     expect((await ask(key, MODEL.toUpperCase())).status).toBe(404);
-    const list = await fetch(new URL("/v1/models", worker.url), {
+    const list = await fetch(new URL("/v1/models", hub.url), {
       headers: { Authorization: `Bearer ${key}` },
     });
     const { data } = await list.json<{ data: { id: string }[] }>();
@@ -226,8 +226,8 @@ describe("with an API key", () => {
   });
 
   it("requests sent at once do not get past the limit per minute", async () => {
-    const node = await FakeNode.connect(worker.url, worker.nodeToken);
-    const { key } = await worker.createKey({ rpmLimit: 3 });
+    const node = await FakeNode.connect(hub.url, hub.nodeToken);
+    const { key } = await hub.createKey({ rpmLimit: 3 });
     const burst = Array.from({ length: 12 }, async () => (await ask(key, MODEL)).status);
     for (let i = 0; i < 3; i++) await node.answer("ANSWER-TEXT");
     const statuses = await Promise.all(burst);
@@ -236,8 +236,8 @@ describe("with an API key", () => {
   });
 
   it("a busy key does not keep another one out", async () => {
-    const node = await FakeNode.connect(worker.url, worker.nodeToken);
-    const [busy, other] = [await worker.createKey(), await worker.createKey()];
+    const node = await FakeNode.connect(hub.url, hub.nodeToken);
+    const [busy, other] = [await hub.createKey(), await hub.createKey()];
     /** Sends until the key's places are taken: a refusal shows that the others are in the queue. */
     const fill = async ({ key }: { key: string }, count: number) => {
       const sent = Array.from({ length: count }, () => ask(key, MODEL));
@@ -279,8 +279,8 @@ describe("with an API key", () => {
   });
 
   it("leaving before the end is not free", async () => {
-    const node = await FakeNode.connect(worker.url, worker.nodeToken);
-    const { key, id: keyRow } = await worker.createKey({ monthlyTokenQuota: 100 });
+    const node = await FakeNode.connect(hub.url, hub.nodeToken);
+    const { key, id: keyRow } = await hub.createKey({ monthlyTokenQuota: 100 });
     const answer = ask(key, MODEL, true);
     const { id } = await node.nextRequest();
     node.delta(id, "ANSWER-TEXT ".repeat(50));
@@ -293,7 +293,7 @@ describe("with an API key", () => {
       clearInterval(writing);
     });
     await vi.waitFor(async () => {
-      const [usage] = await worker.db
+      const [usage] = await hub.db
         .select()
         .from(keyUsageMonthly)
         .where(eq(keyUsageMonthly.apiKeyId, keyRow));
@@ -304,9 +304,9 @@ describe("with an API key", () => {
   });
 
   it("deeply nested bodies and large ones of unknown size are refused", async () => {
-    const { key } = await worker.createKey();
+    const { key } = await hub.createKey();
     const post = (body: BodyInit) =>
-      fetch(new URL("/v1/chat/completions", worker.url), {
+      fetch(new URL("/v1/chat/completions", hub.url), {
         method: "POST",
         headers: { Authorization: `Bearer ${key}` },
         body,
@@ -327,8 +327,8 @@ describe("with an API key", () => {
 
 describe("with the PC's token", () => {
   it("an answer without an end is ended", async () => {
-    const node = await FakeNode.connect(worker.url, worker.nodeToken);
-    const { key } = await worker.createKey();
+    const node = await FakeNode.connect(hub.url, hub.nodeToken);
+    const { key } = await hub.createKey();
     const answer = ask(key, MODEL);
     const { id } = await node.nextRequest();
     for (let i = 0; i < 11; i++) node.delta(id, "x".repeat(100_000));
@@ -338,8 +338,8 @@ describe("with the PC's token", () => {
   });
 
   it("frames with odd names or for unknown requests change nothing", async () => {
-    const node = await FakeNode.connect(worker.url, worker.nodeToken);
-    const { key } = await worker.createKey();
+    const node = await FakeNode.connect(hub.url, hub.nodeToken);
+    const { key } = await hub.createKey();
     const stranger = "0193b7f2-6c1e-7a3b-8c4d-1e2f3a4b5c6d";
     for (const type of ["__proto__", "constructor", "toString", "hello.ack"]) {
       node.sendRaw(type, {});

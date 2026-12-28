@@ -35,7 +35,7 @@ describe("log filters in the address", () => {
 
 describe("why a request failed", () => {
   it("has a sentence for every code that the log can hold", () => {
-    const doc = readFileSync(new URL("../../../docs/API.md", import.meta.url), "utf8");
+    const doc = readFileSync(new URL("../../../docs/reference/api.md", import.meta.url), "utf8");
     const from = doc.indexOf("### `/v1` error format and codes");
     const table = doc.slice(from, doc.indexOf("Internal (protocol) codes", from));
     const codes = table

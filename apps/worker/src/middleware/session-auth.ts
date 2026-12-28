@@ -3,6 +3,7 @@ import { getCookie } from "hono/cookie";
 import { AppError } from "../errors.js";
 import { KNOWN_BROWSER_MS } from "../services/known-browser.js";
 import type { SessionService } from "../services/sessions.js";
+import type { Settings } from "../settings.js";
 import type { AppEnv } from "../types.js";
 
 // Session check for every `/api` route (SECURITY §3, API "Conventions"). Secure by default: a
@@ -68,7 +69,9 @@ export function sessionToken(c: Context<AppEnv>): string | undefined {
 }
 
 /** Loads the session for `/api` requests and enforces the route's access level. */
-export function sessionAuth(sessionsFor: (env: Env) => SessionService): MiddlewareHandler<AppEnv> {
+export function sessionAuth(
+  sessionsFor: (env: Settings) => SessionService,
+): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     if (!isApiPath(c.req.path)) {
       c.set("session", undefined);

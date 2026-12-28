@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { checkLive, siteUrl } from "../scripts/live.js";
-import { startWorker } from "./harness.js";
+import { startHub } from "./harness.js";
 
 // `pnpm check:live` against the real Worker. The tests run before the web app is built, so the pages
 // come from here, with the headers that Cloudflare takes from `_headers`.
@@ -21,11 +21,11 @@ const pageHeaders = Object.fromEntries(
   ].map(([, name = "", value = ""]) => [name, value]),
 );
 
-let worker: Awaited<ReturnType<typeof startWorker>>;
+let hub: Awaited<ReturnType<typeof startHub>>;
 beforeAll(async () => {
-  worker = await startWorker();
+  hub = await startHub();
 }, 60_000);
-afterAll(() => worker.close());
+afterAll(() => hub.close());
 
 type Change = (url: URL, response: Response) => Response | Promise<Response>;
 
@@ -41,7 +41,7 @@ const site =
       return change(url, Response.json({ error: { code: "https_required" } }, { status: 403 }));
     }
     const answer = /^\/(api|v1|health)/.test(url.pathname)
-      ? await fetch(new URL(url.pathname, worker.url), init)
+      ? await fetch(new URL(url.pathname, hub.url), init)
       : url.pathname === "/assets/index-a1.js"
         ? page("1", "text/javascript")
         : page(PAGE, "text/html");

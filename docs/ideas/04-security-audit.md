@@ -41,7 +41,7 @@ write any value into it, and so avoid the login lockout per address. The global 
 
 ## Open questions
 
-Answers and defaults: [BACKLOG §2](../BACKLOG.md#2-decisions).
+Answers and defaults: [BACKLOG §2](../archive/v2-dev/BACKLOG.md#2-decisions).
 
 - Is the result public, or only the fixes?
 - Is an independent review wanted later?

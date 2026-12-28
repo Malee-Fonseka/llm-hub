@@ -82,7 +82,7 @@ Feasible. It is the largest of these ideas.
 
 ## Open questions
 
-Answers and defaults: [BACKLOG §2](../BACKLOG.md#2-decisions).
+Answers and defaults: [BACKLOG §2](../archive/v2-dev/BACKLOG.md#2-decisions).
 
 - Is Oracle officially supported, only mentioned, or left out?
 - Should moving the data from Cloudflare to a container (and back) be possible?

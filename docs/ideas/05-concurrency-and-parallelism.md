@@ -44,7 +44,7 @@ Durable Object, for example when a pause and a new request arrive together.
 
 ## Open questions
 
-Answers and defaults: [BACKLOG §2](../BACKLOG.md#2-decisions).
+Answers and defaults: [BACKLOG §2](../archive/v2-dev/BACKLOG.md#2-decisions).
 
 - Set by hand, or suggested from the graphics memory?
 - Is a small overrun of the quota acceptable? It is the simplest answer.

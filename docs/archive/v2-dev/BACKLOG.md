@@ -1,3 +1,6 @@
+> **ARCHIVED: version 2 as documented until 2026-12-28,** before the documentation was rewritten. A frozen copy, kept for
+> history. **Do not follow it and do not update it.** What counts now: [docs/README.md](../../README.md).
+
 # Backlog — version 2
 
 The "how" for every task in [ROADMAP.md](ROADMAP.md), in the same order. Start each task's plan here. Nothing here
@@ -6,7 +9,7 @@ replaces the plan-and-approve step, and a plan may choose a better way: say so i
 Written on 2026-12-23 from reading the code; nothing was tried. File names can have changed by the time a task
 starts: check first.
 
-Version 1 (tasks 0.1–8.3, decisions D1–D13) is in the [archive](archive/v1/BACKLOG.md).
+Version 1 (tasks 0.1–8.3, decisions D1–D13) is in the [archive](../v1/BACKLOG.md).
 
 Short names: `ADR-nnn` = DECISIONS.md, `ARCH §n` = ARCHITECTURE.md, `PROTO §n` = CONNECTOR_PROTOCOL.md, `SEC §n` =
 SECURITY.md, `DM` = DATA_MODEL.md, `API` = API.md, `NODE §n` = LOCAL_NODE.md.
@@ -48,12 +51,12 @@ SECURITY.md, `DM` = DATA_MODEL.md, `API` = API.md, `NODE §n` = LOCAL_NODE.md.
 | 13.5 | Server | 13.3, 13.4 | |
 | 13.6 | Admin and backup commands | 13.3 | D28 |
 | 13.7 | Same tests on both paths | 13.5 | |
-| 13.8 | Image and Compose file | 13.5, 13.6 | D29, D30 |
+| 13.8 | Image and Compose file | 13.5, 13.6 | D29 |
 | 13.9 | Audit of the container path | 13.8 | |
 | 14.1 | Setup command for Cloudflare | 10.4 | |
 | 14.2 | PC setup without building | 12.4 | D31 |
 | 14.3 | Releases | 10.7, 13.8, 14.2 | D32 |
-| 14.4 | Cloud guides | 13.9, 14.3 | **D30**, D33 |
+| 14.4 | Cloud guides, first real deployment: **on hold until the accounts exist** | 13.9, 14.3 | **D30**, D33 |
 | 14.5 | Updating | 14.3 | |
 | 14.6 | Complete documentation | 14.1–14.5, 9.1 | D34 |
 | 14.7 | Trial by somebody new | 14.6 | |
@@ -85,9 +88,9 @@ the ones marked **owner must choose** have to be answered, and only before the t
 | D25 | 11.3 | How are waiting places shared between keys? | One key may hold at most half of them |
 | D26 | 12.2 | Does the local page need a login? | No: only from this PC, read-only, no private text |
 | D27 | 12.4 | Is the local page on by default? | Yes, on `127.0.0.1` only, with a setting to turn it off |
-| D28 | 13.6 | Can data move from Cloudflare to a container? | One way, from the file of `pnpm db:backup`, if it works without much extra code |
+| D28 | 13.6 | Can data move from Cloudflare to a container? | One way, from the file of `pnpm db:backup`: built with 13.6 |
 | D29 | 13.8 | Which processors? | x86 and ARM: ARM machines are often cheaper |
-| D30 | 13.8, 14.4 | Which cloud first, and who pays for the trials? | **Owner must choose** before anything is created. Suggested: GCP, because one small VM can stay free |
+| D30 | 14.4 | Which cloud first, and who pays for the trials? | **Owner must choose** before anything is created; put off on 2026-12-28. Suggested: GCP, because one small VM can stay free |
 | D31 | 14.2 | macOS for the PC side? | Not supported: Docker on a Mac cannot use its graphics chip |
 | D32 | 14.3 | Where are images published? | GitHub's container registry |
 | D33 | 14.4 | Oracle Cloud? | Not promised. One sentence: the container should run there, untested |
@@ -100,7 +103,7 @@ the ones marked **owner must choose** have to be answered, and only before the t
 |---|---|
 | 9.9 | Deploy 9.2–9.8, then make a backup (`pnpm db:backup --remote`) |
 | 10.7 | Create the new repository, push the first commit, switch it to public, turn on GitHub's security features |
-| 13.8, 14.4 | Accounts, VMs and domain names on the clouds, with a spending limit |
+| 14.4 | Accounts, VMs and domain names on the clouds, with a spending limit |
 | 14.3 | Allow the workflow to publish images |
 | 14.7 | Find somebody to try it |
 | Always | Review and commit |
@@ -125,13 +128,13 @@ the ones marked **owner must choose** have to be answered, and only before the t
 
 ## Phase 9 — Compare and simplify
 
-Background: ideas [01](ideas/01-compare-similar-platforms.md) and [08](ideas/08-simplify-the-web-app.md).
+Background: ideas [01](../../ideas/01-compare-similar-platforms.md) and [08](../../ideas/08-simplify-the-web-app.md).
 
 ### 9.1 Comparison with similar platforms
 - **On hold until after 14.5.** Skip it; phase 9 is complete without it.
 - **Approach:** criteria: cost with any server it needs, setup steps, open ports, API compatibility, keys and limits,
   usage data, model management, chat, who can see prompts, licence, how alive the project is. Candidates: see
-  [idea 01](ideas/01-compare-similar-platforms.md); search again first. Use official documentation, with a link and a
+  [idea 01](../../ideas/01-compare-similar-platforms.md); search again first. Use official documentation, with a link and a
   date for each statement. Try the closest ones only after asking: they run on a PC that is used for other work.
 - **Result:** `docs/COMPARISON.md`: one table, who should use what, and what llm-hub lacks. Gaps become ideas, not
   tasks.
@@ -218,7 +221,7 @@ Background: ideas [01](ideas/01-compare-similar-platforms.md) and [08](ideas/08-
 
 ## Phase 10 — Audit and go public
 
-Background: ideas [02](ideas/02-public-repo-and-own-deployment.md) and [04](ideas/04-security-audit.md).
+Background: ideas [02](../../ideas/02-public-repo-and-own-deployment.md) and [04](../../ideas/04-security-audit.md).
 
 ### 10.1 Threat model for a product
 - **Approach:** rewrite SEC §1. New: a user who does not know the system, forgotten updates, readers of the code who
@@ -312,7 +315,7 @@ Background: ideas [02](ideas/02-public-repo-and-own-deployment.md) and [04](idea
 
 ## Phase 11 — Concurrency
 
-Background: idea [05](ideas/05-concurrency-and-parallelism.md).
+Background: idea [05](../../ideas/05-concurrency-and-parallelism.md).
 
 ### 11.1 Tests for things that happen together
 - **As built (2026-12-26):** the list of pairs is the table in ARCH §3; no schema or protocol change.
@@ -351,7 +354,7 @@ Background: idea [05](ideas/05-concurrency-and-parallelism.md).
 
 ## Phase 12 — Local dashboard
 
-Background: idea [07](ideas/07-local-live-dashboard.md), version A. ADR-020.
+Background: idea [07](../../ideas/07-local-live-dashboard.md), version A. ADR-020.
 
 ### 12.1 History on the PC
 - **As built (2026-12-27):** DATA_MODEL "History on the PC". `node:sqlite`, so no new dependency; two tables.
@@ -391,7 +394,7 @@ Background: idea [07](ideas/07-local-live-dashboard.md), version A. ADR-020.
 
 ## Phase 13 — Container
 
-Background: idea [03](ideas/03-deploy-on-major-clouds.md). ADR-017.
+Background: idea [03](../../ideas/03-deploy-on-major-clouds.md). ADR-017.
 
 ### 13.1 Spike: hub on Node
 - **Goal:** find out early whether this works. Throwaway code on a local branch or in the scratch folder.
@@ -399,6 +402,8 @@ Background: idea [03](ideas/03-deploy-on-major-clouds.md). ADR-017.
   the existing encoders; closing the client stops the GPU within a second; `ReadableStream` holds back when the client
   is slow; memory use at rest and with one long answer.
 - **Result:** what the interface between hub and platform needs, written into ARCH §9, and an ADR if the design changes.
+- **As found (2026-12-28):** it works, and the design stays: ARCH §9 has the interface, the measurements and three differences
+  to handle. No ADR. What it changes for 13.2 to 13.7 is written there, marked "13.1".
 
 ### 13.2 Separate the platform from the app
 - **Today only these know Cloudflare:** `hub/NodeHub.ts`, `hub/ops.ts` (a type), `adapters/hub.ts`, `adapters/hub-client.ts`,
@@ -411,13 +416,30 @@ Background: idea [03](ideas/03-deploy-on-major-clouds.md). ADR-017.
   `apps/worker`. Moving that code to a package of its own is cleaner and a much bigger change: decide in the plan.
 - **Rule:** no change in behaviour. All existing tests pass unchanged; CPU time of a stream on Cloudflare stays as it is
   (ADR-015).
+- **As built (2026-12-28):** ARCH §6 has the list of Cloudflare's own files and what each shared part gets from its platform.
+  - The shared code stays in `apps/worker`. A package of its own would move about 80 files and the paths in nearly every test,
+    with no use for anybody. **`apps/server` starts with 13.3** and imports the shared code from there.
+  - No test was changed. New: `contract/plain-node.test.ts` (a small platform in memory: a start for 13.4) and `test/visit.test.ts`.
+  - For 13.4: `openConnector` has to return a `Response`, and Node cannot make one with status 101. The app has then checked the
+    token, and the server can upgrade the socket.
+  - For 13.5: `visit` gets only the `Request`. The address of the proxy's connection has to come in with it.
 
 ### 13.3 SQLite file as the database
-- **Approach:** Drizzle's libSQL driver with a local file: it has `batch()`, which the repositories use. New dependency
-  `@libsql/client`. Apply the same `.sql` files from `migrations/` at the start, in order, once.
-- **Differences to handle:** the type `Db`; `meta.changes` in `repositories/retention.ts`; foreign keys and WAL mode have to
-  be turned on; the type of errors when the disk is full.
+- **Approach (13.1):** Node's own `node:sqlite`, as in the connector, behind the few methods of D1 that Drizzle's D1 driver
+  calls (`prepare`, `bind`, `run`, `all`, `raw`, `batch` as a transaction): about 30 lines, no new dependency, and `Db`, `batch()` and
+  `meta.changes` stay as they are. All migrations ran, also over existing rows, and so did chats, keys, logs, reports and
+  the cleanup. The first idea, Drizzle's libSQL driver with the new dependency `@libsql/client`, is the way back if a
+  repository test fails.
+- Apply the same `.sql` files from `migrations/` at the start, in order, once, each in a transaction.
+- **Differences to handle:** foreign keys and WAL mode have to be turned on; the type of errors when the disk is full; every
+  query holds up the process while it runs, so measure the slowest report with many rows.
 - **Tests:** the repository tests on both databases.
+- **As built (2026-12-28):** ADR-024 and DATA_MODEL "The SQLite file of the container". Speed, a real full disk, 6 programs at once
+  and a killed server were tried in a Linux container.
+  - `apps/server/vitest.shared.config.ts` runs the Worker's own test files a second time, in Node on SQLite, 446 tests. New files take
+    part by themselves. It lists the files that need the hub: **13.4 has to empty that list.**
+  - For 13.4: a write has happened when the call returns, before its promise is awaited. The hub's storage can use the same file.
+  - For 13.5: `openDatabase` needs the folder with the migrations, so the image has to contain it.
 
 ### 13.4 The hub on Node
 - **Approach:** `ws` as the server (the connector uses it already). Storage as a small table in the same file. Normal
@@ -425,7 +447,19 @@ Background: idea [03](ideas/03-deploy-on-major-clouds.md). ADR-017.
 - **One after the other:** a Durable Object lets no other event in while it waits for its storage; Node does. Run everything
   that reads and then changes hub state through one queue, or keep that state in memory and write it behind. Tests of
   11.1 have to pass here.
-- **Also:** the size limit of a frame, slow clients, closing with 1001 at shutdown.
+- **13.1:** two ways worked in 20 of 20 trials: storage that answers at once (`node:sqlite` does) together with
+  `allowSynchronousEvents: false` of `ws`, or one queue for all socket events. Suggested: the first, because a slow handler
+  then holds up nobody. New test: `hello` and `node.inventory` in one packet.
+- **Slow clients (13.1):** cut off a client when too much of its answer is waiting, and limit the sum of all. Catch and log
+  the errors of every event handler.
+- **Also:** the size limit of a frame, closing with 1001 at shutdown.
+- **As built (2026-12-28):** ARCH §9 "The hub on Node", §3 "Clients that do not read".
+  - Neither of the two ways: a turn of the event loop for **every** event, not only for those of sockets. Calls from the app overlapped, too.
+  - All of the Worker's hub tests also run on Node. `test/shared/` and `test/site.ts` in `apps/server` take the place of Cloudflare.
+  - For 13.5: `shouldUpgradeCallback: isConnectorUpgrade` is a must, or requests that offer HTTP/2 get no answer. `toRequest` makes
+    the `Request`, so it can also note the address of the connection. Stop in this order: no new connections, `hub.stop()`, wait
+    for the app's own `waitUntil` work, close the database.
+  - For 13.6: a backup of the file would contain `hub_state`, which D1 must not get. Leave it out.
 
 ### 13.5 The server
 - **Approach:** `@hono/node-server` (new dependency) with the same `createApp`. Settings from environment variables with zod;
@@ -437,28 +471,67 @@ Background: idea [03](ideas/03-deploy-on-major-clouds.md). ADR-017.
   and get around the lockout.
 - **Also:** web app files with the same headers as `_headers`; the daily cleanup; `/health`; a shutdown that ends streams
   properly; the refusal to start twice on the same file.
+- **13.1:** version 2 of `@hono/node-server` works with Hono 5 and passes on a client that leaves. At a plain stop, a running
+  answer broke off without an error event, so the shutdown has to send one first.
+- **As built (2026-12-28):** ARCH §9 "The server", SEC §8 "In the container".
+  - Exactly one proxy, and no setting for more: until somebody needs it, a second one is only documented.
+  - The hub's tests and the Worker's own tests on Node now run against this server.
+  - For 13.6: `lockDatabase` can keep a server out while a file is replaced. Commands that only write rows do not need it.
+  - For 13.8: `HOST=0.0.0.0` in the image, and **never publish that port**. Volume for the folder of the database (WAL needs a
+    real file system, not a folder of Windows). Caddy must pass `http://` requests to the API on, or refuse them, instead of redirecting them
+    (SEC §8). It can compress the web app; streamed answers must not wait for it. Health check: `/health`.
+  - `server.stopped` is the last line of a clean stop. On Windows there are no signals, so the test of it runs in CI only.
 
 ### 13.6 Admin and backup commands
 - **Approach:** `admin:create` and `db:backup` run `wrangler` today. Put the access to the database behind an interface and
   add one for the file. In the container: `docker compose exec … admin-create`, without a shell history of the password.
 - **Backup:** a consistent copy while the app runs, checked like today's. **Moving from Cloudflare (D28):** load the file of
   `pnpm db:backup --remote`; the secrets have to be the same.
+- **As built (2026-12-28):** ARCH §9 "Commands", DATA "Backups of the container".
+  - No interface between the two ways to a database: they share the questions and the statement. For the backup they share
+    nothing, because the SQL text needs too much memory on a small VM. SQLite's own copy does not.
+  - For 13.8: a volume for `BACKUP_FOLDER`, apart from the one of the database. `admin-create` and `backup` with
+    `docker compose exec`, `restore` with `docker compose run --rm` while the app is stopped. The guide has to say how a
+    backup gets to another machine.
+  - For 13.9: the old database that `restore` leaves has private content, and nothing deletes it.
 
 ### 13.7 The same tests on both paths
 - **Approach:** the contract tests (OpenAI SDK, stopping, load, sockets) take the server as a parameter. Route tests against
   the Node app where they do not test Cloudflare itself.
+- **13.1:** the contract tests ran against Node by replacing only `createTestHarness` in `contract/harness.ts`. They set the
+  visitor's address in `cf-connecting-ip`: the harness has to say how each path gets it.
 - **Watch out:** time in CI. Run the two paths as separate jobs next to each other.
+- **As built (2026-12-28):** ARCH §9 "Tests". All tests of a running llm-hub passed on the container without a change to the product.
+  - New: the connector's own program in these tests, on both paths, and a crash of the container's program.
+  - `contract/plain-node.test.ts` (13.2) is gone: each of its cases now runs against the real server.
+  - For 13.8: the proxy of these tests is a small one of their own. Caddy itself still has to be tried: streaming, leaving
+    clients, the connector's socket, and an address that the visitor claims.
 
 ### 13.8 Image and Compose file
 - **Approach:** like the connector's image: several stages, slim, not root, read-only, no capabilities. `infra/server/` with
   the app and Caddy for HTTPS certificates, volumes for database and certificates, only ports 80 and 443 open.
-- **First real deployment (D30):** only after the maintainer has chosen the cloud and created the VM. Look at memory use:
-  small free VMs have about 1 GB.
+- **No cloud needed:** tested on a PC, with certificates that Caddy makes itself. The first real deployment is part of 14.4.
+- **From Caddy's and Docker's documentation, not tried yet:**
+  - Caddy ignores addresses that a visitor claims, unless `trusted_proxies` is set. The lockout needs that.
+  - Never `flush_interval -1`: with it, Caddy goes on when the client has left. Event streams are passed on at once anyway.
+  - Publish the ports on IPv4 only: with a normal Docker network, all IPv6 visitors would have one address and share a lockout.
 - **Docs:** ARCH §8 and §9, a first guide.
+- **As built (2026-12-28):** [CONTAINER.md](CONTAINER.md), ARCH §9 "Image and proxy", SECURITY §8 and §12.
+  - What the documentation says about invented addresses, leaving clients and event streams is true (Caddy 2.11).
+  - All contract tests ran once through the real Caddy. One found a fault: after a refused large upload, the app cut a connection that Caddy
+    also uses for others, and the next visitor got a 502. Fixed in `server.ts`, with a test. The only difference left: when
+    the app is killed, clients get a 502 instead of a broken connection.
+  - The image test passed with the x86 and the ARM image, the second one emulated. An image is about 370 MB on the disk, 90 MB
+    compressed. Building the web app works with 1 GB of memory and fails with 512 MB.
+  - The Dockerfile installs of the Worker only what its code uses, and turns off pnpm's check before `pnpm run`. That check would
+    install the rest, about 100 MB of Cloudflare's tools.
+  - For 13.9: Caddy runs as root inside its container, with one right. Nothing limits how many connections one visitor opens.
+  - For 14.3: ready images make building on the machine unnecessary.
+  - For 14.4: a certificate from Let's Encrypt has never been fetched, because that needs a real domain name.
 
 ### 13.9 Security audit of the container path
 - **Approach:** as 10.2, for what is new: proxy and forged headers, HTTPS and HSTS, secrets on the VM, rights on the
-  database file, open ports, updates of base images, the libSQL and Node server dependencies, use of memory by many
+  database file, open ports, updates of base images, the Node server dependency, use of memory by many
   slow connections. More iterations for the password hash: the limit of 15,000 comes from Cloudflare's CPU time
   (ADR-009), and each hash stores its own number.
 
@@ -466,7 +539,7 @@ Background: idea [03](ideas/03-deploy-on-major-clouds.md). ADR-017.
 
 ## Phase 14 — Easy deployment
 
-Background: idea [06](ideas/06-easy-deployment.md).
+Background: idea [06](../../ideas/06-easy-deployment.md).
 
 ### 14.1 Setup command for Cloudflare
 - **Approach:** `pnpm hub:setup` (not `pnpm setup`: that is pnpm's own command). Checks Node, pnpm and the Cloudflare login;
@@ -491,6 +564,9 @@ Background: idea [06](ideas/06-easy-deployment.md).
 - **Security:** only this workflow may write packages; actions stay pinned.
 
 ### 14.4 Guides
+- **On hold** until the maintainer has created the accounts. Skip it.
+- **First real deployment (D30):** real certificates, firewall, and memory use, which nobody has tried before: small free VMs
+  have about 1 GB.
 - **Approach:** one common page for the container and one short page per cloud, because only creating the VM differs: size,
   firewall, domain name, costs with a date, how to delete everything again. Each one followed on a real account.
 - **Costs:** never create anything that costs money without asking.

@@ -28,6 +28,11 @@ export class Input {
     if (this.piped !== undefined) return (await this.piped)[this.index++] ?? "";
     return hiddenLine(prompt);
   }
+
+  /** Shows a secret to the person at the terminal. Not on stdout, which may be kept in a file. */
+  show(text: string): void {
+    process.stderr.write(`${text}\n`);
+  }
 }
 
 async function readAll(): Promise<string[]> {

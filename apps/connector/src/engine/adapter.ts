@@ -59,7 +59,7 @@ export class EngineError extends Error {
 }
 
 /**
- * The local inference engine (ARCHITECTURE "Portability"). `chat` yields deltas, then exactly one
+ * The local inference engine (ADR-005). `chat` yields deltas, then exactly one
  * `done`, or throws an `EngineError` (or the abort reason when `signal` fires). The listings throw
  * `EngineError` when the engine cannot answer. So do the model operations when they fail; they throw
  * the abort reason when `signal` fires.

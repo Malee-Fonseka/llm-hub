@@ -2,15 +2,15 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { requestLogs } from "../src/db/schema.js";
 import { questions, runLoad } from "../scripts/load.js";
 import { FakeNode } from "./fake-node.js";
-import { ALIAS, startWorker } from "./harness.js";
+import { ALIAS, startHub } from "./harness.js";
 
 // Task 7.6: the load of `pnpm load:test` against the real Worker, with the PC played by `FakeNode`.
 
-let worker: Awaited<ReturnType<typeof startWorker>>;
+let hub: Awaited<ReturnType<typeof startHub>>;
 beforeAll(async () => {
-  worker = await startWorker();
+  hub = await startHub();
 }, 60_000);
-afterAll(() => worker.close());
+afterAll(() => hub.close());
 
 const REFUSED = 5;
 
@@ -19,9 +19,9 @@ it.each([1, 2, 8])(
   async (parallel) => {
     const total = questions(parallel);
     expect(total).toBeLessThan(100); // the key's highest limit that the script asks for
-    await worker.db.delete(requestLogs);
-    const node = await FakeNode.connect(worker.url, worker.nodeToken, parallel);
-    const { key: apiKey } = await worker.createKey();
+    await hub.db.delete(requestLogs);
+    const node = await FakeNode.connect(hub.url, hub.nodeToken, parallel);
+    const { key: apiKey } = await hub.createKey();
     let running = 0;
     let most = 0;
     const played: Promise<void>[] = [];
@@ -41,7 +41,7 @@ it.each([1, 2, 8])(
       }
     })();
 
-    const report = await runLoad({ site: worker.url, apiKey, model: ALIAS, parallel });
+    const report = await runLoad({ site: hub.url, apiKey, model: ALIAS, parallel });
     await pc;
     await Promise.all(played);
     await node.close();
@@ -61,7 +61,7 @@ it.each([1, 2, 8])(
     expect(most).toBe(parallel);
 
     const codes = await vi.waitFor(async () => {
-      const rows = await worker.db.select({ code: requestLogs.errorCode }).from(requestLogs);
+      const rows = await hub.db.select({ code: requestLogs.errorCode }).from(requestLogs);
       expect(rows).toHaveLength(total);
       return rows.map(({ code }) => code).filter((code) => code !== null);
     });

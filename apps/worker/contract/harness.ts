@@ -1,6 +1,3 @@
-import { randomBytes } from "node:crypto";
-import { fileURLToPath } from "node:url";
-import { createTestHarness } from "wrangler";
 import { webCrypto } from "../src/adapters/crypto.js";
 import { uuidV7IdGen } from "../src/adapters/id.js";
 import { appService, keyService, sessionService } from "../src/composition.js";
@@ -8,34 +5,40 @@ import { dbFor } from "../src/db/client.js";
 import { modelAliases, models } from "../src/db/schema.js";
 import { AdminRepository } from "../src/repositories/admin.js";
 import type { ApiKeySettings } from "../src/services/ports.js";
+import type { Settings } from "../src/settings.js";
 
-// The real Worker on a local port, with its own secrets and an empty database in a temporary
-// place: neither `.dev.vars` nor the local development database is used.
+// A running llm-hub, seen from outside. The same tests run on both paths (ADR-017): a setup file says how llm-hub
+// starts, `on-cloudflare.ts` here and `apps/server/test/contract/on-container.ts` there.
 
 export const MODEL = "qwen3:1.7b";
 export const OTHER_MODEL = "gemma3:1b";
 export const ALIAS = "chat-default";
 
-const base64Key = () => randomBytes(32).toString("base64");
+/** An installation of its own, with new secrets and an empty database. */
+export interface Installation {
+  /** Where the tests reach it. */
+  readonly url: URL;
+  /** The site as a browser names it. */
+  readonly origin: string;
+  /** Its secrets and its database. */
+  readonly env: Settings;
+  /** The headers of a request that comes from this address. */
+  readonly from: (ip: string) => Record<string, string>;
+  readonly close: () => Promise<void>;
+  /** Only the container: ends the program without a warning and starts it again. */
+  readonly crash?: () => Promise<void>;
+}
 
-export async function startWorker() {
-  const nodeToken = base64Key();
-  const server = createTestHarness({
-    workers: [
-      {
-        configPath: fileURLToPath(new URL("../wrangler.jsonc", import.meta.url).href),
-        secrets: {
-          NODE_TOKEN: nodeToken,
-          TOTP_ENC_KEY: base64Key(),
-          API_KEY_PEPPER: base64Key(),
-        },
-      },
-    ],
-  });
-  const { url } = await server.listen();
-  const worker = server.getWorker<Env>();
-  await worker.applyD1Migrations("DB");
-  const env = await worker.getEnv();
+let start: (() => Promise<Installation>) | undefined;
+/** For the setup file. */
+export const startWith = (platform: typeof start): void => {
+  start = platform;
+};
+
+export async function startHub() {
+  if (start === undefined) throw new Error("no setup file says how llm-hub starts");
+  const installation = await start();
+  const { env, origin } = installation;
   const db = dbFor(env.DB);
 
   const served = { installed: true, exposed: true, updatedAt: Date.now() };
@@ -77,7 +80,7 @@ export async function startWorker() {
     });
     return {
       Cookie: `__Host-session=${token}`,
-      Origin: url.origin,
+      Origin: origin,
       "Content-Type": "application/json",
     };
   };
@@ -88,5 +91,5 @@ export async function startWorker() {
       crypto: webCrypto,
     }).revoke(id, "");
 
-  return { url, nodeToken, db, createKey, revokeKey, signIn, close: () => server.close() };
+  return { ...installation, nodeToken: env.NODE_TOKEN, db, createKey, revokeKey, signIn };
 }

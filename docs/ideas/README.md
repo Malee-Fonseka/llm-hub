@@ -1,11 +1,11 @@
 # Ideas
 
 Where version 2 comes from, and the place for new ideas. **These are not tasks:** they say why something is wanted and
-what was found out. What is done, and how, is in the [roadmap](../ROADMAP.md) and the [backlog](../BACKLOG.md), and those
+what was found out. What is done, and how, is in the [roadmap](../ROADMAP.md) and the [backlog](../archive/v2-dev/BACKLOG.md), and those
 win when they differ from an idea.
 
 Ideas 01–08 were accepted on 2026-12-23. A new idea becomes work only when the maintainer decides so. Then it gets an
-ADR in [DECISIONS.md](../DECISIONS.md) if it changes a settled decision, a task, and a plan as usual.
+ADR in [DECISIONS.md](../explanation/decisions.md) if it changes a settled decision, a task, and a plan as usual.
 
 ## The goal behind them
 
@@ -28,7 +28,7 @@ Effort is relative, not a time estimate.
 
 ## What was decided
 
-ADR-016 to 023 in [DECISIONS.md](../DECISIONS.md); open points in [BACKLOG §2](../BACKLOG.md#2-decisions).
+ADR-016 to 023 in [DECISIONS.md](../explanation/decisions.md); open points in [BACKLOG §2](../archive/v2-dev/BACKLOG.md#2-decisions).
 
 ## Adding an idea
 

@@ -6,16 +6,8 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { v7 as uuidv7 } from "uuid";
-import {
-  ADMIN_ID_QUERY,
-  adminIdFrom,
-  buildAdminInsertSql,
-  generatePassword,
-  validatePassword,
-  validateUsername,
-} from "../src/lib/admin-bootstrap.js";
-import { hashPassword } from "../src/lib/password.js";
+import { ADMIN_ID_QUERY, adminIdFrom } from "../src/lib/admin-bootstrap.js";
+import { adminInsert, askForAdmin, tellCreated } from "./admin-questions.js";
 import { Input } from "./input.js";
 import { runWrangler, wranglerOutput } from "./wrangler.js";
 
@@ -35,24 +27,6 @@ function target(): "--local" | "--remote" {
   return flags[0] === "--remote" ? "--remote" : "--local";
 }
 
-async function askPassword(input: Input): Promise<{ password: string; generated: boolean }> {
-  for (;;) {
-    const password = await input.secret("Password (empty = generate one): ");
-    if (password === "") return { password: generatePassword(), generated: true };
-    const problem = validatePassword(password);
-    if (problem !== undefined) {
-      if (!input.interactive) fail(`password: ${problem}`);
-      console.error(`Password: ${problem}.`);
-      continue;
-    }
-    if (input.interactive && (await input.secret("Repeat password: ")) !== password) {
-      console.error("The passwords do not match.");
-      continue;
-    }
-    return { password, generated: false };
-  }
-}
-
 function d1Execute(where: string, args: string[]): string {
   return runWrangler(["d1", "execute", DATABASE, ...args, where, "--json"]);
 }
@@ -61,22 +35,18 @@ async function main(): Promise<void> {
   const where = target();
   const input = new Input();
 
-  const username = (await input.line("Username: ")).trim();
-  const usernameProblem = validateUsername(username);
-  if (usernameProblem !== undefined) fail(`username: ${usernameProblem}`);
-
-  const { password, generated } = await askPassword(input);
+  const answers = await askForAdmin(input).catch((error: unknown) =>
+    fail(error instanceof Error ? error.message : String(error)),
+  );
 
   if (where === "--remote") {
     const answer = await input.line(
-      `Create admin "${username}" in the REMOTE database? Type yes: `,
+      `Create admin "${answers.username}" in the REMOTE database? Type yes: `,
     );
     if (answer.trim() !== "yes") fail("cancelled; nothing was sent");
   }
 
-  const passwordHash = await hashPassword(password);
-  const id = uuidv7();
-  const sql = buildAdminInsertSql({ id, username, passwordHash, now: Date.now() });
+  const { id, sql } = await adminInsert(answers);
 
   const dir = mkdtempSync(join(tmpdir(), "llm-hub-admin-"));
   let output: string;
@@ -108,10 +78,7 @@ async function main(): Promise<void> {
     console.log("An admin already exists; nothing changed.");
     return;
   }
-  console.log(`Admin "${username}" created (${where.slice(2)}). Log in and set up TOTP.`);
-  if (generated) {
-    console.log(`Generated password (shown once, store it in your password manager):\n${password}`);
-  }
+  tellCreated(answers, input, console.log);
 }
 
 await main();

@@ -1,9 +1,12 @@
+> **ARCHIVED: version 2 as documented until 2026-12-28,** before the documentation was rewritten. A frozen copy, kept for
+> history. **Do not follow it and do not update it.** What counts now: [docs/README.md](../../README.md).
+
 # Security
 
 > **Describes what is built today.** Planned changes are in [ROADMAP.md](ROADMAP.md) and come before this
-> document; each task updates it. [What counts when](README.md).
+> document; each task updates it. [What counts when](INDEX.md).
 
-**This is the design, not the place to report a problem:** see [how to report one](../.github/SECURITY.md).
+**This is the design, not the place to report a problem:** see [how to report one](../../../.github/SECURITY.md).
 
 One user per installation, but it is on the public internet and controls a GPU on the owner's PC. Treat it as
 a real target.
@@ -125,6 +128,9 @@ arguments are not (shell history). The insert is `INSERT … SELECT … WHERE NO
 started with `node` directly, no shell. Afterwards the script reads the admin id back: its own id
 means created, another id means an admin already existed (nothing changed).
 
+In the container (task 13.6), `admin-create` asks the same questions with the same code and the same statement, but
+writes straight into the database file: no temporary file. Whoever may run commands there can read the database anyway.
+
 **Password hashing — PBKDF2-SHA256.**
 - Workers support PBKDF2 natively via WebCrypto but cap iterations at **100,000**, and the Free plan
   allows **10 ms CPU** per request. Argon2/bcrypt are not available natively.
@@ -241,7 +247,7 @@ No CORS headers are ever sent on `/api/*`.
 
 As built (task 2.5, `middleware/csrf.ts`): checked on `POST/PUT/PATCH/DELETE` under `/api`, login
 included, right after the HTTPS check and before the session check, so a refused request costs no
-D1 work and is not counted as a login attempt. `Origin` must equal `new URL(request.url).origin`
+D1 work and is not counted as a login attempt. `Origin` must equal the site's own origin, which the platform tells (`Visit`, ARCH §6): on Cloudflare `new URL(request.url).origin`
 exactly (missing and `null` are refused); the media type before any `;` must be
 `application/json` (case-insensitive), also on requests without a body. Failure: 403 `forbidden`
 ("Cross-origin request refused"). Tests assert no `Access-Control-*` header on any `/api`
@@ -341,9 +347,30 @@ and a refusal makes the mistake visible on the first call. A request counts as p
 its URL scheme is `http:` **or** Cloudflare's `CF-Visitor` header says `"scheme":"http"` (either
 signal is enough; a header that does not parse is ignored). Local hosts (`localhost`, `127.0.0.1`,
 `[::1]`, and `host.docker.internal` for the connector in Docker) are exempt for `wrangler dev`;
-Cloudflare routes by host name, so a production request never carries one of them. Pages and `/health` carry no credentials and are left alone;
+Cloudflare routes by host name, so a production request never carries one of them. The Cloudflare adapter decides
+this (`adapters/cloudflare-visit.ts`), and also gives the visitor's address: the checks themselves read no header of Cloudflare,
+which on another platform the visitor could have written. Pages and `/health` carry no credentials and are left alone;
 browsers reach them over https (HSTS above, and `.dev` is HTTPS-only in browsers). The connector
 refuses a `ws://` `HUB_URL` unless the host is local (LOCAL_NODE §2).
+
+**In the container** (task 13.5, ARCH §9, `apps/server/src/visit.ts`) one setting, `PUBLIC_URL`, is the site's own origin for the CSRF
+check, whatever name the proxy uses inside. With `https` there must be **exactly one** proxy, the installation's own:
+- The visitor's address is the **last** entry of `X-Forwarded-For`, the one that the proxy wrote. What stands before it, and
+  `cf-connecting-ip`, the visitor can invent. If it is missing or no address, failed logins count for "unknown".
+- A request counts as https only when the last `X-Forwarded-Proto` says so. Without the header the API refuses it.
+- **Nobody but the proxy may reach the server's port.** Whoever does can invent an address for each guess and get around the
+  lockout. So the server listens on `127.0.0.1` unless `HOST` says something else.
+- With a second proxy in front, such as a cloud's load balancer, all visitors have that one's address and share one lockout.
+
+**The proxy** (task 13.8, `infra/server/`) is Caddy:
+- It drops what a visitor claims in `X-Forwarded-*` and writes the address itself. So its settings have no `trusted_proxies`.
+- The app publishes no port and is in an internal network with Caddy only.
+- **IPv4 only.** Docker gives all visitors who come over IPv6 the address of its own gateway: they would share one lockout, and one
+  attacker could keep the owner out. So the ports are bound to `0.0.0.0`, and the domain must have no `AAAA` record.
+- Plain `http://` is redirected for pages. On `/api`, `/v1` and `/node` the app refuses it with `https_required`, as above.
+- Its settings cannot be changed while it runs (`admin off`).
+
+With `PUBLIC_URL=http://localhost…` neither header counts, and only requests to a local host name are accepted.
 
 ## 9. Untrusted model output
 
@@ -428,6 +455,11 @@ largest context gives about half of that.
 - The connector implements only the frame types in CONNECTOR_PROTOCOL.md. It never executes shell
   commands from frames; model names are validated against `^[a-zA-Z0-9._:/-]{1,128}$` before use.
 
+**The machine of the container path** (task 13.8, CONTAINER.md): both containers are read-only, without special rights
+(`cap_drop: [ALL]`, `no-new-privileges`) and pinned by digest. The app is not root and can write only to its two volumes. Caddy
+runs as root, as its image is made, with a single right: to open ports below 1024. Whoever can use Docker on that machine can read
+everything: database, secrets and the certificate's key. Updates of Linux and Docker are the owner's job.
+
 ## 13. Dependencies and CI
 
 - Lockfile committed; `pnpm audit --prod` in CI (non-blocking warnings, blocking on high/critical).
@@ -463,6 +495,8 @@ end of version 1 (task 7.1): all green; the rows about lockout, copied cookies, 
 | [x] | CSRF: wrong Origin, missing Origin, form content type → rejected | `worker/test/csrf.test.ts` |
 | [x] | Lockout per address, IPv6 network and for all strangers; a known browser stays free; no extra guesses at the same moment | `worker/test/auth-service.test.ts`, `auth-routes.test.ts`, `db.test.ts`, `worker/contract/attacks.test.ts` |
 | [x] | A new node token ends the open connection; a false PC cannot write without end or fill the log | `worker/test/node.test.ts`, `node-audit.test.ts`, `inference.test.ts`, `worker/contract/attacks.test.ts` |
+| [x] | A client that does not read its answer cannot fill the hub's memory (ARCH §3) | `worker/test/unread.test.ts` |
+| [x] | Container: visitors cannot invent their address or https, wrong settings are named without values, pages never show other files | `server/test/server.test.ts`, `settings.test.ts`, `pages.test.ts`, `main.test.ts` |
 | [x] | Bodies are not read further than their limit | `worker/test/read-text.test.ts`, `worker/contract/attacks.test.ts` |
 | [x] | Leaving before the end of an answer uses the monthly quota | `worker/test/usage.test.ts`, `worker/contract/attacks.test.ts` |
 | [x] | A busy API key does not keep another one out; the quota is exceeded at most as far as ARCHITECTURE §3 says | `worker/contract/attacks.test.ts`, `worker/test/inference.test.ts`, `usage.test.ts` |
@@ -474,6 +508,7 @@ end of version 1 (task 7.1): all green; the rows about lockout, copied cookies, 
 | [x] | The commands for the PC are the ones that §1.3 was written for | `protocol/test/frames.test.ts` |
 | [x] | The PC downloads only from known places, and takes a limited number of tasks | `connector/test/sources.test.ts`, `ops-queue.test.ts`, `runner.test.ts`, `metrics.test.ts`, `unload.test.ts` |
 | [x] | Images are pinned by digest, containers have no special rights | `connector/test/docker.test.ts` |
+| [x] | Container: only Caddy can be reached, it believes no invented address, and answers stop when the client leaves; the app is not root and has no special rights | `server/test/docker.test.ts`, `server/test/image/image.test.ts` (job `container` of `ci.yml`) |
 | [x] | The history on the PC holds no private text, and trouble with its file never stops an answer | `connector/test/history.test.ts` |
 | [x] | The local server answers only this PC and its own page, only reads, and shows no private text | `connector/test/local.test.ts` |
 | [x] | Every port of the containers is open to this PC only | `connector/test/docker.test.ts`, the step "Check node compose file" of `ci.yml` |

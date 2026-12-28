@@ -3,36 +3,36 @@ import { request, type IncomingMessage } from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { FakeNode } from "./fake-node.js";
-import { MODEL, startWorker } from "./harness.js";
+import { MODEL, startHub } from "./harness.js";
 
 // The owner presses Stop, or closes the page, while the model says nothing. The runtime notices that
 // only when it writes to a real connection, so tests inside workerd cannot see it.
 
-let worker: Awaited<ReturnType<typeof startWorker>>;
+let hub: Awaited<ReturnType<typeof startHub>>;
 let headers: Record<string, string>;
 let node: FakeNode;
 
 beforeAll(async () => {
-  worker = await startWorker();
-  headers = await worker.signIn();
+  hub = await startHub();
+  headers = await hub.signIn();
 }, 60_000);
-afterAll(() => worker.close());
+afterAll(() => hub.close());
 
 beforeEach(async () => {
-  node = await FakeNode.connect(worker.url, worker.nodeToken);
+  node = await FakeNode.connect(hub.url, hub.nodeToken);
 });
 afterEach(() => node.drop());
 
 /** Asks like the page does, in a new chat and on a connection of its own; returns once the stream is open. */
 async function ask(content: string) {
-  const created = await fetch(new URL("/api/conversations", worker.url), {
+  const created = await fetch(new URL("/api/conversations", hub.url), {
     method: "POST",
     headers,
     body: JSON.stringify({ model: MODEL }),
   });
   expect(created.status).toBe(201);
   const { id } = await created.json<{ id: string }>();
-  const call = request(new URL(`/api/conversations/${id}/messages`, worker.url).href, {
+  const call = request(new URL(`/api/conversations/${id}/messages`, hub.url).href, {
     method: "POST",
     agent: false,
     headers,

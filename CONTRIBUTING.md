@@ -16,14 +16,14 @@ Open an issue.
 - **For an idea,** look at the [roadmap](docs/ROADMAP.md) first: it may be planned already.
 
 **On purpose, llm-hub does not do this:** several users in one installation, several PCs, agents and tools, document
-search, images, a mobile app, billing. The [decisions](docs/DECISIONS.md) say why.
+search, images, a mobile app, billing. The [decisions](docs/explanation/decisions.md) say why.
 
 ## Changing something
 
 **Please open an issue before a larger change.** It would be a pity to write something that does not fit. For a small fix
 or a better sentence, a pull request is enough.
 
-1. Get it running: [README, step 1](README.md#1-try-it-on-your-computer). No Cloudflare account and no graphics card are
+1. Get it running: [getting started](docs/tutorial/getting-started.md). No Cloudflare account and no graphics card are
    needed: the tests use a stand-in for the PC and for Ollama.
 2. Read what concerns your change. [docs/README.md](docs/README.md) says which document answers what. The code standards
    are in [CLAUDE.md](CLAUDE.md): it is written for an AI assistant that works on this project, but "Code standards" and

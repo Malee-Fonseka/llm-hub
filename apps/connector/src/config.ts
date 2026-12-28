@@ -54,7 +54,7 @@ const localPort = z
   .transform(Number)
   .pipe(z.number().min(1, portNumber).max(65_535, portNumber));
 
-/** The connector's environment (LOCAL_NODE.md §2). */
+/** The connector's environment (docs/reference/configuration.md §3). */
 const envSchema = z.object({
   HUB_URL: hubUrl,
   NODE_TOKEN: z.string().min(32, { error: "must be at least 32 characters" }),

@@ -1,17 +1,18 @@
 // Constant-time secret comparison (SECURITY §6). Both sides are hashed first, so the comparison
 // always runs over 32 bytes and reveals nothing about the lengths.
 
+import { timingSafeEqual } from "../lib/compare.js";
 import { webCrypto } from "./crypto.js";
 
 const encoder = new TextEncoder();
 
-async function sha256(text: string): Promise<ArrayBuffer> {
-  return crypto.subtle.digest("SHA-256", encoder.encode(text));
+async function sha256(text: string): Promise<Uint8Array> {
+  return new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(text)));
 }
 
 export async function secretEquals(given: string, expected: string): Promise<boolean> {
   const [a, b] = await Promise.all([sha256(given), sha256(expected)]);
-  return crypto.subtle.timingSafeEqual(a, b);
+  return timingSafeEqual(a, b);
 }
 
 /**

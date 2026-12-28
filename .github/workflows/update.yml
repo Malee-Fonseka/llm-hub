@@ -3,7 +3,8 @@
 #
 # Kept apart on purpose:
 # - the jobs that may write to this repository run only git and GitHub's API, nothing out of the new version;
-# - the job that runs the new version may only read;
+# - the new version runs only in CI, started on the branch `update`: it may only read, and what it leaves in the cache
+#   stays on that branch;
 # - no job gets the Cloudflare token, and none can write to the public repository.
 name: Update
 
@@ -87,7 +88,7 @@ jobs:
               echo "- The database changes: make a backup first (\`pnpm db:backup --remote\`)."
             fi
             if grep -qE '^(apps/connector|packages/protocol|infra/node)/' <<< "$changed"; then
-              echo "- The PC side changed: build the connector again after the deployment (LOCAL_NODE §2)."
+              echo "- The PC side changed: build the connector again after the deployment (docs/guides/operate.md)."
             fi
             echo "- Read what is new. Deploying runs this code with your Cloudflare token."
           } >> "$GITHUB_STEP_SUMMARY"
@@ -102,15 +103,42 @@ jobs:
           git push --quiet --force origin HEAD:refs/heads/update
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-  # The same checks as for every push, on exactly the merged commit.
+  # The same checks as for every push. They run on the branch `update` and not in this run, which belongs to `main`:
+  # GitHub keeps a cache for each branch, and `main` never reads the one of `update`.
   quality:
+    name: quality
     needs: merge
     if: needs.merge.outputs.commit != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
     permissions:
-      contents: read
-    uses: ./.github/workflows/ci.yml
-    with:
-      ref: ${{ needs.merge.outputs.commit }}
+      actions: write
+    steps:
+      - name: Check the new version on its branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ needs.merge.outputs.commit }}
+          PAUSE: 15
+        shell: bash
+        run: |
+          stop() { echo "::error::$1"; echo "**Stopped, \`main\` was not changed.** $1" >> "$GITHUB_STEP_SUMMARY"; exit 1; }
+
+          id=$(gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/dispatches" \
+            -f ref=update -F return_run_details=true --jq .workflow_run_id)
+          [[ "$id" =~ ^[0-9]+$ ]] || stop "GitHub did not say which run it started."
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$id"
+          echo "The checks run here: $url"
+
+          # One failed question is no reason to stop: the time limit of this job ends the waiting.
+          while true; do
+            sleep "$PAUSE"
+            state=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" \
+              --jq '"\(.head_sha) \(.status) \(.conclusion)"') || continue
+            read -r sha status conclusion <<< "$state"
+            [ "$sha" = "$COMMIT" ] || stop "The branch \`update\` has changed meanwhile. Start Update again."
+            if [ "$status" = completed ]; then break; fi
+          done
+          [ "$conclusion" = success ] || stop "The checks did not pass ($conclusion): $url"
 
   finish:
     name: finish

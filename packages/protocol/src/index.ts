@@ -1,5 +1,5 @@
 // Connector ⇄ NodeHub protocol and the Worker ⇄ NodeHub internal API. This package is the source of
-// truth; docs/CONNECTOR_PROTOCOL.md is the human-readable spec.
+// truth; docs/reference/connector-protocol.md is the human-readable spec.
 
 export * from "./limits.js";
 export * from "./codes.js";

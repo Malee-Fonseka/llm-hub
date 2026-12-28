@@ -48,7 +48,7 @@ What stands between the repository and publishing it:
 
 ## Open questions
 
-Answers and defaults: [BACKLOG §2](../BACKLOG.md#2-decisions). The way that was chosen in the end: ADR-023.
+Answers and defaults: [BACKLOG §2](../archive/v2-dev/BACKLOG.md#2-decisions). The way that was chosen in the end: ADR-023.
 
 - Which licence? MIT and Apache-2.0 allow almost everything; AGPL-3.0 asks those who offer a changed version
   over a network to publish their changes.

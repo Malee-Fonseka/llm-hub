@@ -1,4 +1,4 @@
-// `pnpm load:test <address> [model] [--parallel <n>]` (ARCHITECTURE §3 "Load test"): questions through
+// `pnpm load:test <address> [model] [--parallel <n>]` (docs/guides/operate.md "Check a site"): questions through
 // `/v1`, with `n` as in the PC's PARALLEL_REQUESTS. The key comes from LOAD_TEST_KEY, or it is asked for
 // and not shown. Never from the command line, which ends up in shell history.
 

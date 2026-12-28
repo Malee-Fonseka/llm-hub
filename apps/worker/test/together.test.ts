@@ -216,7 +216,7 @@ describe("a new connector", () => {
       expect(codes).toEqual([4000, 4000]);
       return Promise.resolve();
     });
-    const [left] = all.filter(({ ws }) => ws.readyState === WebSocket.READY_STATE_OPEN);
+    const [left] = all.filter(({ ws }) => ws.readyState === WebSocket.OPEN);
     await left?.hello();
     expect((await state()).online).toBe(true);
   });

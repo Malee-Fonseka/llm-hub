@@ -1,10 +1,13 @@
 // The one NodeHub instance (ARCHITECTURE §3), reached through its Durable Object stub.
 
+export { HUB_ORIGIN } from "./http-hub-client.js";
+
 export const HUB_NAME = "primary";
 
-/** Internal base URL for calls to the hub; the host is never resolved (DO `fetch`, PROTO §9). */
-export const HUB_ORIGIN = "https://hub";
+export interface HubBinding {
+  readonly NODE_HUB: DurableObjectNamespace;
+}
 
-export function hubStub(env: Pick<Env, "NODE_HUB">): DurableObjectStub {
+export function hubStub(env: HubBinding): DurableObjectStub {
   return env.NODE_HUB.get(env.NODE_HUB.idFromName(HUB_NAME));
 }

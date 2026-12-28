@@ -227,12 +227,69 @@ describe("taking over a new version", () => {
   });
 });
 
+describe("checking the new version", () => {
+  const check = script("update.yml", "Check the new version on its branch");
+  const COMMIT = "a".repeat(40);
+
+  /** `gh` answers the start with `id`, and each question about the run with the next of `states` ("" fails). */
+  function wait(states: string[], id = "42") {
+    writeFileSync(join(dir, "states"), states.map((state) => `${state}\n`).join(""));
+    const gh = `gh() {
+      echo "$*" >> calls
+      case "$*" in *dispatches*) echo "${id}"; return;; esac
+      local state; state=$(head -n 1 states); sed -i 1d states
+      [ -n "$state" ] && echo "$state"
+    }\n`;
+    const env = {
+      COMMIT,
+      PAUSE: "0",
+      GITHUB_REPOSITORY: "me/copy",
+      GITHUB_SERVER_URL: "https://gh",
+    };
+    const result = run(gh + check, dir, env);
+    return { ...result, calls: readFileSync(join(dir, "calls"), "utf8").trim().split("\n") };
+  }
+
+  it("starts CI on the branch and waits until it has passed", () => {
+    const states = [`${COMMIT} queued null`, "", `${COMMIT} in_progress null`];
+    const result = wait([...states, `${COMMIT} completed success`]);
+    expect(result).toMatchObject({ status: 0, summary: "" });
+    expect(result.log).toContain("https://gh/me/copy/actions/runs/42");
+    expect(result.calls[0]).toContain("-X POST repos/me/copy/actions/workflows/ci.yml/dispatches");
+    expect(result.calls[0]).toContain("-f ref=update ");
+    expect(result.calls.slice(1)).toHaveLength(4);
+    expect(result.calls[1]).toContain("repos/me/copy/actions/runs/42 ");
+  });
+
+  it.each(["failure", "cancelled", "timed_out", "skipped", "null"])("stops at %s", (conclusion) => {
+    const result = wait([`${COMMIT} completed ${conclusion}`]);
+    expect(result.status).toBe(1);
+    expect(result.summary).toContain(`The checks did not pass (${conclusion}): https://gh/`);
+  });
+
+  it("stops when another commit was checked, even if it passed", () => {
+    const result = wait([`${"b".repeat(40)} completed success`]);
+    expect(result.status).toBe(1);
+    expect(result.summary).toContain("has changed meanwhile");
+  });
+
+  it.each(["", "null"])("stops when GitHub names no run: '%s'", (id) => {
+    const result = wait([], id);
+    expect(result.status).toBe(1);
+    expect(result.calls).toHaveLength(1);
+  });
+});
+
 describe("what they may do", () => {
   it("Update never sees a secret, and who runs new code cannot write", () => {
     const update = read("update.yml");
     expect(update).not.toMatch(/secrets\.|secrets:|CLOUDFLARE/);
     expect(update).toMatch(/^permissions: \{\}$/m);
-    expect(job("update.yml", "quality")).toMatch(/permissions:\n +contents: read\n/);
+    // It only starts CI and waits. CI itself may only read.
+    expect(job("update.yml", "quality")).toMatch(/permissions:\n +actions: write\n +steps:/);
+    expect(job("update.yml", "quality")).not.toMatch(/uses:|\b(git|pnpm|npm|npx|node) /);
+    expect(read("ci.yml")).toMatch(/^permissions:\n {2}contents: read\n/m);
+    expect(read("ci.yml")).not.toMatch(/^ {4}permissions:/m);
     for (const name of ["merge", "finish"]) {
       const text = job("update.yml", name);
       expect(text).toMatch(/permissions:\n +contents: write\n/);
@@ -245,6 +302,23 @@ describe("what they may do", () => {
     expect(read("ci.yml")).not.toContain("secrets.");
     expect(job("deploy.yml", "deploy")).toContain("secrets.CLOUDFLARE_API_TOKEN");
     expect(job("deploy.yml", "deploy")).not.toMatch(/^ +cache:/m);
+  });
+
+  it("CI checks only the commit that started it, so no other code reaches the cache of main", () => {
+    const ci = read("ci.yml");
+    expect(ci).not.toMatch(/\binputs\b|^ +(ref|repository):/m);
+    for (const button of ["ci.yml", "update.yml"]) {
+      expect(block(read(button), /^ {2}workflow_dispatch:$/).trim(), button).toBe("");
+    }
+    // Called from Update, CI would run in the name of `main`.
+    expect(read("update.yml")).not.toMatch(/uses: \.\//);
+    expect(job("deploy.yml", "quality")).not.toContain("with:");
+  });
+
+  it("the two jobs of CI test every package together", () => {
+    const tests = (name: string) => /run: pnpm (.*)test$/m.exec(job("ci.yml", name))?.[1]?.trim();
+    expect(tests("quality")).toBe('--filter "!@llm-hub/server"');
+    expect(tests("container")).toBe("--filter @llm-hub/server");
   });
 
   it("all actions are pinned to a commit", () => {

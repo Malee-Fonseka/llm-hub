@@ -6,6 +6,7 @@ import { modelOpsService, modelService, type CoreDeps } from "../../composition.
 import { withTag } from "../../services/model-ops.js";
 import { ALIAS_PATTERN } from "../../services/models.js";
 import type { HubClient } from "../../services/ports.js";
+import type { Settings } from "../../settings.js";
 import type { AppEnv } from "../../types.js";
 import { readBody, readParam, requestInfo } from "./http.js";
 
@@ -34,7 +35,7 @@ const pullBody = z.strictObject({ name: modelName.transform(withTag).pipe(modelN
 const aliasBody = z.strictObject({ modelName });
 const aliasName = z.string().regex(ALIAS_PATTERN);
 
-export function modelRoutes(deps: CoreDeps & { hub: (env: Env) => HubClient }) {
+export function modelRoutes(deps: CoreDeps & { hub: (env: Settings) => HubClient }) {
   const models = (c: Context<AppEnv>) => modelService(c.env, deps, deps.hub(c.env));
   const ops = (c: Context<AppEnv>) => modelOpsService(c.env, deps, deps.hub(c.env));
 

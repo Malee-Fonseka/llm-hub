@@ -1,0 +1,19 @@
+// What both platforms share has to compile without Cloudflare's types (ADR-017). A file that needs them is
+// Cloudflare's own: it belongs in this list, and no shared file may import it.
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["src"],
+  "exclude": [
+    "src/index.ts",
+    "src/app.ts",
+    "src/env.ts",
+    "src/scheduled.ts",
+    "src/hub/NodeHub.ts",
+    "src/adapters/cloudflare-visit.ts",
+    "src/adapters/hub.ts",
+    "src/adapters/hub-client.ts"
+  ]
+}

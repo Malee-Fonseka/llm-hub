@@ -2,6 +2,7 @@ import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { buildBackup, type ReadDatabase, type TableCount } from "./backup-sql.js";
+import { timeStamp } from "./time-stamp.js";
 import { runWrangler } from "./wrangler.js";
 
 export interface BackupOptions {
@@ -57,10 +58,6 @@ export function backupDatabase({
   return { file, tables };
 }
 
-/** `llm-hub-2026-12-21-143205.sql` in the PC's own time, so that names sort by age. */
-export function backupName(name: string, where: "--local" | "--remote", now: Date): string {
-  const two = (n: number) => String(n).padStart(2, "0");
-  const day = [String(now.getFullYear()), two(now.getMonth() + 1), two(now.getDate())].join("-");
-  const time = [now.getHours(), now.getMinutes(), now.getSeconds()].map(two).join("");
-  return `${name}${where === "--local" ? "-local" : ""}-${day}-${time}.sql`;
-}
+/** `llm-hub-2026-12-21-143205.sql`. */
+export const backupName = (name: string, where: "--local" | "--remote", now: Date): string =>
+  `${name}${where === "--local" ? "-local" : ""}-${timeStamp(now)}.sql`;

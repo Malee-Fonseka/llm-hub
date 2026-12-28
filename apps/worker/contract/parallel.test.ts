@@ -1,20 +1,20 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { FakeNode } from "./fake-node.js";
-import { ALIAS, startWorker } from "./harness.js";
+import { ALIAS, startHub } from "./harness.js";
 
 // Task 11.2: a PC that offers two requests at once, behind the real Worker.
 
-let worker: Awaited<ReturnType<typeof startWorker>>;
+let hub: Awaited<ReturnType<typeof startHub>>;
 beforeAll(async () => {
-  worker = await startWorker();
+  hub = await startHub();
 }, 60_000);
-afterAll(() => worker.close());
+afterAll(() => hub.close());
 
 it("streams two answers at the same time", async () => {
-  const node = await FakeNode.connect(worker.url, worker.nodeToken, 2);
-  const { key } = await worker.createKey();
+  const node = await FakeNode.connect(hub.url, hub.nodeToken, 2);
+  const { key } = await hub.createKey();
   const ask = async () => {
-    const response = await fetch(new URL("/v1/chat/completions", worker.url), {
+    const response = await fetch(new URL("/v1/chat/completions", hub.url), {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({

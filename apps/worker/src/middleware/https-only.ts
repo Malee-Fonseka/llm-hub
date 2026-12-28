@@ -47,15 +47,13 @@ export const httpsRequiredError = (): AppError =>
     message: "HTTPS is required",
   });
 
-/** Runs before any auth, so credentials sent over http are never checked (or accepted). */
+/**
+ * Runs before any auth, so credentials sent over http are never checked (or accepted). The platform says
+ * what is plain http (`Visit`).
+ */
 export function httpsOnly(): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
-    if (isHttpsOnlyPath(c.req.path)) {
-      const url = new URL(c.req.url);
-      if (!LOCAL_HOSTS.has(url.hostname) && isPlainHttp(url, c.req.header("cf-visitor"))) {
-        throw httpsRequiredError();
-      }
-    }
+    if (isHttpsOnlyPath(c.req.path) && !c.get("visit").secure) throw httpsRequiredError();
     await next();
   };
 }

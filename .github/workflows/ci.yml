@@ -1,4 +1,6 @@
 # Quality gates for every change. deploy.yml and update.yml run them, too.
+# It always checks the commit that started it, and has no input for another one: a run on `main` can write to the cache
+# that later runs trust, so no other code may run there.
 name: CI
 
 on:
@@ -7,11 +9,6 @@ on:
   pull_request:
   workflow_dispatch:
   workflow_call:
-    inputs:
-      ref:
-        description: The commit to check. Empty means the one that started the workflow.
-        type: string
-        default: ""
 
 # Least privilege: the job only reads the repository.
 permissions:
@@ -33,7 +30,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.ref }}
           persist-credentials: false
 
       # No version input: the action reads "packageManager" from package.json.
@@ -55,8 +51,9 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      # The container path has a job of its own (below).
       - name: Test
-        run: pnpm test
+        run: pnpm --filter "!@llm-hub/server" test
 
       # Bundles the web app and the Worker without uploading (no Cloudflare credentials needed).
       - name: Build
@@ -78,3 +75,33 @@ jobs:
       # Last, so a new advisory never hides the results above. Blocks on high/critical only (SECURITY §13).
       - name: Audit production dependencies
         run: pnpm audit --prod --audit-level high
+
+  # The same tests on the second path (ADR-017): Node and SQLite instead of Cloudflare.
+  container:
+    name: container
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Test the container path
+        run: pnpm --filter @llm-hub/server test
+
+      # Builds the image and starts it with Caddy, as in docs/guides/deploy-container.md. Publishes nothing.
+      - name: Test the image and the proxy
+        run: pnpm --filter @llm-hub/server test:image

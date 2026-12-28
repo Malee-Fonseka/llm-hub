@@ -1,7 +1,10 @@
+> **ARCHIVED: version 2 as documented until 2026-12-28,** before the documentation was rewritten. A frozen copy, kept for
+> history. **Do not follow it and do not update it.** What counts now: [docs/README.md](../../README.md).
+
 # Architecture
 
 > **Describes what is built today.** Planned changes are in [ROADMAP.md](ROADMAP.md) and come before this
-> document; each task updates it. [What counts when](README.md).
+> document; each task updates it. [What counts when](INDEX.md).
 
 ## 1. System overview
 
@@ -93,7 +96,7 @@ sequenceDiagram
   H->>D: insert request_logs, upsert key_usage_monthly (one batch)
 ```
 
-**Two D1 round trips ([BACKLOG](archive/v1/BACKLOG.md) D6, settled in task 3.4).** The key is checked first, on its own, so a
+**Two D1 round trips ([BACKLOG](../v1/BACKLOG.md) D6, settled in task 3.4).** The key is checked first, on its own, so a
 caller without a valid key is refused before the Worker reads its body (up to 1 MB). The second
 batch loads what depends on the body. The extra round trip is small next to the time to first token.
 
@@ -158,6 +161,7 @@ Defaults (configurable via Worker vars passed in requests, or constants in `hub/
 | First-token timeout | 120 s (model cold-load on a laptop) → `TIMEOUT_FIRST_TOKEN` |
 | Idle timeout between deltas | 30 s → `TIMEOUT_IDLE` |
 | Max request duration | 10 min |
+| Text that waits for a client that does not read | 4 MB for one answer, 32 MB for all together |
 | Presence: offline if no auto-pong for | 60 s (via `getWebSocketAutoResponseTimestamp`) |
 
 **Load test** (tasks 7.6 and 11.4). `pnpm load:test <address> [model] [--parallel <n>]` sends 64 to 87 questions through
@@ -165,7 +169,7 @@ Defaults (configurable via Worker vars passed in requests, or constants in `hub/
 the end. `n` is the PC's `PARALLEL_REQUESTS`, 1 if left out. All come from one key, so of those at once `n` run, four wait
 and five get `key_queue_full`; another number is reported. It prints counts, times, tokens per second and error codes only.
 It needs a key with a limit of 100 requests per minute (the default is 20), and nobody else may use the PC meanwhile. The
-same load runs in CI against the local Worker (`contract/load.test.ts`).
+same load runs in CI against the local Worker and the container's program (`contract/load.test.ts`).
 
 **Do the limits fit?** Worked out from the speeds in LOCAL_NODE §5, for answers of 1,024 tokens (the default maximum) and all
 8 places taken, not tried with a full queue on a real card:
@@ -200,6 +204,12 @@ queue's order, if it does not fit, holds back those behind it, so each gets its 
   places are free. Chats have no such limit, but share the 8 places: two busy keys can fill them.
 - The next API request comes from the key whose last turn is longest ago. A request that has to wait for another model can
   be overtaken by each other key about once, never without end. The turns are in memory, like the rate windows.
+
+**Clients that do not read** (task 13.4). Nothing slows the PC down, so what a client does not read waits in the hub's memory.
+Before a piece of an answer is written, `hub/unread-limit.ts` looks at what waits. Above 4 MB, more than two minutes of a fast
+model, it cuts this client off; when all answers together have more than 32 MB, the one with the most. The connection
+breaks, the PC stops, and the request is logged as `cancelled`. An answer in one piece is never cut off by its own size.
+On Cloudflare an answer that has already ended is not counted: the runtime does not say what is left of it.
 
 **Quota.** The Worker checks the monthly quota before a request, the hub counts the tokens after it. Requests that were
 accepted before can exceed it, at most by about (requests at once + 4 waiting) × (context length + longest answer). With
@@ -301,8 +311,9 @@ services/      auth, sessions, apps, keys, models, aliases, usage, chat, inferen
                retention (called by the cron, not by a route)
 repositories/  one module per table group; return plain objects, never Drizzle rows with extras
 adapters/      hubClient (wraps the DO stub, returns its response body untouched), crypto, clock, ids
-hub/           NodeHub class + queue.ts, presence.ts, ops.ts (D1 access for node audit
-               events, and the rows written when a request ends; through services/ and repositories/)
+hub/           hub.ts: the hub's logic, with queue.ts, presence.ts, ops.ts, inference.ts (it also writes node audit
+               events, and the rows when a request ends; through services/ and repositories/);
+               platform.ts: what it needs around it; NodeHub.ts: the Durable Object around it
 openai/        request schema, response/chunk builders, SSE encoder, error mapping (pure; the encoders run in the hub)
 ```
 
@@ -311,6 +322,18 @@ Ports used by services (interfaces in `services/ports.ts`):
 `timingSafeEqual`, password hash/verify, TOTP secret/verify/`otpauth` URL; adapter
 `adapters/crypto.ts` over the pure WebCrypto code in `src/lib/`, which `scripts/` share),
 and repository interfaces. Production implementations live in `adapters/` and `repositories/`.
+
+**What only Cloudflare has** is in a few files (ADR-017): `index.ts`, `app.ts`, `env.ts`, `scheduled.ts`, `hub/NodeHub.ts`, and
+`hub.ts`, `hub-client.ts` and `cloudflare-visit.ts` in `adapters/`. Everything else also runs in plain Node. `pnpm typecheck`
+compiles it without Cloudflare's types (`apps/worker/tsconfig.shared.json`), and the tests run on Node, too (§9 "Tests").
+
+| The shared part | gets from its platform |
+|---|---|
+| `buildApp` (`build-app.ts`) | check of the settings, connection to the hub, answer to a connector's upgrade, and for each request the visitor's address, the site's own origin and whether it came over https (`Visit`) |
+| `Hub` (`hub/hub.ts`) | connector sockets, storage with one alarm, background work (`HubPlatform`); database and node token |
+| `cleanUp` (`cleanup.ts`) | somebody who calls it once a day |
+
+No shared code reads a header of a certain platform: on another one, the visitor could have written it.
 
 ## 7. Failure modes
 
@@ -362,7 +385,7 @@ Once a streaming response has started (HTTP 200 sent), errors are delivered as a
 For updating and deploying with a button, an installation has its own repository on GitHub, which is **private**: the logs
 of its workflows show the address of the site, and it holds the deployment token (ADR-018). GitHub's "Fork" button does
 not fit, because a fork of a public repository is public. Without a private copy, everything works from the PC, too:
-[README](../README.md#keep-it-up-to-date).
+[README](PROJECT_README.md#keep-it-up-to-date).
 
 **Set up once** (owner):
 1. On GitHub, create a new repository: **private and empty**, without a README or licence.
@@ -377,7 +400,7 @@ not fit, because a fork of a public repository is public. Without a private copy
    ```
 3. Cloudflare dashboard → Manage account → Account API tokens → Create token. Give it two permissions:
    role **Editor** on the Worker `llm-hub` only, and **D1 Edit** on this account. Let it expire after a year. The Worker
-   has to exist: do [step 2 of the README](../README.md#2-put-it-in-the-cloud) first.
+   has to exist: do [step 2 of the README](PROJECT_README.md#2-put-it-in-the-cloud) first.
 4. Private repository → Settings → Secrets and variables → Actions:
    - tab *Secrets*: `CLOUDFLARE_API_TOKEN` with that token;
    - tab *Variables*: `CLOUDFLARE_ACCOUNT_ID` (Cloudflare dashboard, or `wrangler whoami`) and `APP_URL`
@@ -438,21 +461,153 @@ newer version works with it, too:
 pnpm --filter @llm-hub/worker exec wrangler d1 execute DB --remote --command "ALTER TABLE applications ADD COLUMN archived_at INTEGER"
 ```
 
-## 9. The container path (planned, phase 13)
+## 9. The container path (in progress, phase 13)
 
-Not built yet. ADR-017: the same app in one Node container on a small VM (AWS, Azure, GCP) or any machine with
+Tried (below). Built so far: the separate shared part (13.2, §6) and in `apps/server` the database (13.3), the hub (13.4), the server
+(13.5), its commands (13.6), the image and the proxy (13.8). [CONTAINER.md](CONTAINER.md) says how to use it. Nobody has tried it on a
+cloud yet (14.4), and its security audit is still to come (13.9). ADR-017: the same app in one Node container on a small VM (AWS, Azure, GCP) or any machine with
 Docker. It replaces version 1's plan with Lambda, Postgres and API Gateway.
 
-| Piece | Cloudflare (today) | Container (planned) |
+| Piece | Cloudflare (today) | Container |
 |---|---|---|
 | Web app, routes, services, repositories, encoders, protocol, connector | shared | shared, unchanged |
-| Start and settings | Worker entry, bindings, `wrangler` secrets | Node server, environment variables |
-| Hub | `NodeHub` Durable Object: hibernating WebSocket, storage, alarm | One hub in the process: WebSocket server, storage in SQLite, timers |
-| Database | D1 | SQLite file, same tables and migrations |
-| HTTPS and visitor's address | Cloudflare (`cf-connecting-ip`) | Own reverse proxy |
-| Daily cleanup | Cron trigger | Timer |
-| Work after the response | `waitUntil` | Background work that shutdown waits for |
+| Start and settings | Worker entry, bindings, `wrangler` secrets | Node server, environment variables (built, below) |
+| Hub | `NodeHub` Durable Object: hibernating WebSocket, storage, alarm | One hub in the process: WebSocket server, storage in SQLite, timers (built, below) |
+| Database | D1 | SQLite file, same tables and migrations (built: [DATA_MODEL](DATA_MODEL.md#the-sqlite-file-of-the-container)) |
+| Web app files | Workers Static Assets | From memory, with the same headers (built) |
+| HTTPS and visitor's address | Cloudflare (`cf-connecting-ip`) | Caddy; the server reads its headers (built, below and [SECURITY §8](SECURITY.md#8-http-security-headers)) |
+| Daily cleanup | Cron trigger | Timer (built) |
+| Work after the response | `waitUntil` | Background work that shutdown waits for (built) |
 | Copies | Many Workers, one hub | Exactly one |
 
-Two properties of a Durable Object have to be built by hand: no other event comes in while it waits for its storage,
-and its storage survives a restart. Details in [BACKLOG](BACKLOG.md) phase 13.
+Two properties of a Durable Object had to be built by hand: no other event comes in while it waits for its storage,
+and its storage survives a restart.
+
+### The server (13.5)
+
+`pnpm build` puts all it needs into `apps/server/dist/`: the program in one file, the web app and the migrations.
+`node dist/main.cjs` starts it (`pnpm --filter @llm-hub/server start` also reads `apps/server/.env`).
+
+| Setting | |
+|---|---|
+| `PUBLIC_URL` | The site as visitors see it, like `https://llm-hub.example.com`. `http://` only for `localhost` |
+| `NODE_TOKEN`, `TOTP_ENC_KEY`, `API_KEY_PEPPER` | The three secrets, made as in SECURITY §7 |
+| `DATABASE_FILE` | Default `llm-hub.db` in the current folder; made when it does not exist |
+| `BACKUP_FOLDER` | For the command `backup`; default `backups` in the current folder |
+| `HOST`, `PORT` | Default `127.0.0.1` and `8080`. Nobody but the proxy may reach this port (SECURITY §8) |
+
+- **Wrong settings:** the program names them without their values and ends with code 1.
+- **One server per database.** Queue, limits and the PC's connection are in memory (ADR-017). A lock on a file next to the
+  database (`…-lock`) keeps a second server out. It goes away with the process, also after a crash. A new server
+  waits 10 s for the old one to end, then gives up. Of the commands, only `restore` needs the lock.
+- **Daily cleanup** at 03:00 UTC, and one minute after each start, for machines that are off at night.
+- **Stop** (`SIGTERM`, `SIGINT`), in this order: no new connections; the hub, which ends running answers with an error; clients have 3 s
+  to read that; background work; the database. At most about 5 s, and Docker waits 10.
+- **An error that nobody caught** is logged (`server.crashed`) and ends the process. Docker has to start it again.
+- **Idle connections** stay open for 150 s, longer than Caddy keeps its own (2 minutes). Otherwise a request could meet a
+  connection that is just closing.
+- **Large uploads** are refused before all has arrived. The proxy has to keep its connections open (Caddy does): on one with
+  `Connection: close` the 413 can get lost.
+- **Tried** in a read-only Linux container with the connector and Ollama: about 40 MB of memory, and after a restart the
+  connector is back in about a second.
+
+### Image and proxy (13.8)
+
+`infra/server/docker-compose.yml` starts two containers. Only Caddy has ports to the outside (80 and 443); the app is in a
+network of its own without a way to the internet.
+
+- **The image** (`apps/server/Dockerfile`) is Node with `dist/`, about 370 MB (90 MB compressed), for x86 and ARM. The program is the same for both, so it is
+  always built on the builder's own processor. Everything is built inside: the machine needs Docker only.
+- **Volumes** with fixed names: `llm-hub-data` (database), `llm-hub-backups`, `llm-hub-certificates`. Everything else is read-only.
+- **Caddy** gets the certificate and renews it. It passes everything on to the app and compresses only the web app's files.
+  Plain `http://` is redirected for pages. For `/api`, `/v1` and `/node` it goes to the app, which refuses it (SECURITY §8).
+- **Leaving:** Caddy closes its connection to the app at once when a client leaves, also while the model is silent.
+  That holds only without `flush_interval -1`.
+- **Shared connections:** Caddy sends many visitors' requests on the same connection to the app. When the app refuses a large body,
+  it must throw the rest away and keep that connection. At first it did not, and the next visitor got a 502 (`server.ts`).
+- **While the app is away,** Caddy answers 502. A streamed answer that is running breaks off.
+- **HTTP/2, not HTTP/3,** whose port (443/UDP) is not open.
+
+### Commands (13.6)
+
+The same program with a word after it, and with the same settings:
+
+| `node dist/main.cjs …` | | Server |
+|---|---|---|
+| `admin-create` | Creates the only admin, with the questions of `pnpm admin:create` (SECURITY §2) | running or not, but started once: it makes the database |
+| `backup` | Saves a checked copy of the database | running or not |
+| `restore <file>` | Puts a backup in the place of the database, also one from Cloudflare | stopped |
+
+What is in a backup, and how to move from Cloudflare: [DATA_MODEL](DATA_MODEL.md#backups-of-the-container).
+In the container they run with `docker compose exec`, `restore` with `run` while it is stopped ([CONTAINER.md](CONTAINER.md)).
+
+### The hub on Node (13.4)
+
+`apps/server/src/hub/`: `node-hub.ts` holds the connections and brings the events to the shared `Hub`, `storage.ts` is a table in the
+database file ([DATA_MODEL](DATA_MODEL.md#the-sqlite-file-of-the-container)), `upgrade.ts` is the way of a connector into the hub.
+
+- **One event after the other.** Each event (a call, a frame, a close, the alarm) gets a turn of Node's event loop of its own.
+  Storage and database answer at once, so all that follows from it is finished before the next turn. Without this,
+  five equal downloads at the same instant all started. **A handler in the hub must therefore not wait for anything slower**,
+  such as the network, between reading and changing its state.
+- **Connecting.** The app checks the token like any other request. When it is right, the app answers 204 inside the process, and
+  only then the socket becomes a WebSocket. The access log has this 204, where Cloudflare has 101.
+- **Errors** in an event are logged (`hub.event_failed`) and do not end the process. A failed alarm rings again after a minute.
+- **Large frames:** above 1 MiB the hub closes with 4413, as on Cloudflare; above 2 MiB `ws` closes with 1009 before the frame is in memory.
+- **Stopping:** connections are closed with 1001, so running and waiting answers end with `node_disconnected`, and the hub waits
+  until all is written. A connector that does not answer is cut off after 2 s.
+
+### Tests (13.7)
+
+Both paths have to pass the same tests. A new test file takes part on both by itself; the few that cannot are named in the
+configurations.
+
+| Tests | Cloudflare | Container (`apps/server`) |
+|---|---|---|
+| `apps/worker/test/`: routes, services, hub | inside workerd, with D1 | in Node, with an SQLite file (`vitest.shared.config.ts`) |
+| `apps/worker/contract/`: a running llm-hub from outside. OpenAI SDK, stopping, load, attacks, the connector's own program | the real Worker (`on-cloudflare.ts`) | the built program, a process behind a small proxy (`vitest.contract.config.ts`) |
+| `apps/server/test/image/`: an installation as in CONTAINER.md, with its own names and ports | — | the image, Caddy, volumes. Needs Docker, so not in `pnpm test`: `pnpm --filter @llm-hub/server test:image` |
+| Only one path | D1 backups, migrations, Cloudflare's settings | database file, visitors behind the proxy, commands, stopping, a crash |
+
+A setup file says how llm-hub starts (`startWith` in `contract/harness.ts`). A test there takes `hub.origin` and `hub.from(ip)`
+instead of an address or header of one platform. What the container's program and the connector write is searched for secrets and private text.
+In CI, the job `quality` has the Cloudflare path and all other checks, `container` the tests of the container path and of its image.
+Once, by hand, all contract tests also ran through the real Caddy (13.8).
+
+### What the spike showed (13.1, 2026-12-28)
+
+The unchanged app, `NodeHub.ts` included, ran in Node behind small stand-ins for what Cloudflare provides (about 150
+lines, thrown away). The unchanged connector and a real Ollama worked with it, and so did all 77 contract tests that
+need a server. **The design stays as it is.**
+
+What the hub needs from its platform, and nothing else (since 13.2: `hub/platform.ts`):
+
+| Need | Used for |
+|---|---|
+| Connector sockets: accept, list, send, close, a small state kept with each, time of the last ping | connection, presence |
+| Storage: get, put, delete, list by prefix | pause, inventory, model operations |
+| One alarm that survives a restart | `hello` timeout, cleanup of operations |
+| Background work | database writes after an answer |
+| The database and the node token | logs, chats, closing old connections |
+
+Outside the hub: the visitor's address, answering a WebSocket upgrade (Node cannot make a `Response` with status 101),
+and `crypto.subtle.timingSafeEqual`, which only Cloudflare has (since 13.2 `lib/compare.ts` does without it).
+
+| Measured in a Linux container | Result |
+|---|---|
+| Stop by the client → `inference.cancel` at the connector | 2 ms, slowest of 60: 5 ms; also before the first word and without streaming |
+| Stop by the client → graphics card free again | at most about 50 ms |
+| Memory at rest, with a connector | 90 MB |
+| One answer of 4,000 pieces; four at once | 106 MB; 108 MB |
+| One client that reads nothing, answer of 60,000 pieces | 126 MB |
+| Eight such clients | 352 MB |
+| Killed and started again | the connector is back in about 3 s; a pause is still set |
+
+Three differences that the container has to handle:
+
+1. **Order of events.** Two frames can arrive in one packet. `ws` then delivers the second while the hub still stores the
+   first: a `hello` followed at once by `node.inventory` was refused with 4400 in 20 of 20 trials. The contract tests do
+   not notice it.
+2. **Clients that do not read.** The hub does not look at whether a client keeps up. What it has not read stays in memory,
+   also after the answer has ended, and nothing limits the sum.
+3. **Errors in event handlers.** Cloudflare logs them; in Node an error that nobody catches ends the process.
