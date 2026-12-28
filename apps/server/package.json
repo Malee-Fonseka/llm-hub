@@ -5,17 +5,22 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
+    "build": "node build.mjs",
+    "start": "node --env-file-if-exists=.env dist/main.cjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run && vitest run --config vitest.shared.config.ts"
   },
   "dependencies": {
+    "@hono/node-server": "^2.2.0",
     "@llm-hub/protocol": "workspace:*",
     "@llm-hub/worker": "workspace:*",
-    "ws": "^8.23.3"
+    "ws": "^8.23.3",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
     "@types/ws": "^8.18.2",
+    "esbuild": "^0.28.2",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

@@ -458,24 +458,53 @@ newer version works with it, too:
 pnpm --filter @llm-hub/worker exec wrangler d1 execute DB --remote --command "ALTER TABLE applications ADD COLUMN archived_at INTEGER"
 ```
 
-## 9. The container path (planned, phase 13)
+## 9. The container path (in progress, phase 13)
 
-Tried (below). Built so far: the separate shared part (13.2, §6), the database (13.3) and the hub (13.4), both in `apps/server`. ADR-017: the same app in one Node container on a small VM (AWS, Azure, GCP) or any machine with
+Tried (below). Built so far: the separate shared part (13.2, §6) and in `apps/server` the database (13.3), the hub (13.4) and the server
+(13.5). Still missing: admin and backup commands, the image and the proxy, so nobody can deploy it yet. ADR-017: the same app in one Node container on a small VM (AWS, Azure, GCP) or any machine with
 Docker. It replaces version 1's plan with Lambda, Postgres and API Gateway.
 
-| Piece | Cloudflare (today) | Container (planned) |
+| Piece | Cloudflare (today) | Container |
 |---|---|---|
 | Web app, routes, services, repositories, encoders, protocol, connector | shared | shared, unchanged |
-| Start and settings | Worker entry, bindings, `wrangler` secrets | Node server, environment variables |
+| Start and settings | Worker entry, bindings, `wrangler` secrets | Node server, environment variables (built, below) |
 | Hub | `NodeHub` Durable Object: hibernating WebSocket, storage, alarm | One hub in the process: WebSocket server, storage in SQLite, timers (built, below) |
 | Database | D1 | SQLite file, same tables and migrations (built: [DATA_MODEL](DATA_MODEL.md#the-sqlite-file-of-the-container)) |
-| HTTPS and visitor's address | Cloudflare (`cf-connecting-ip`) | Own reverse proxy |
-| Daily cleanup | Cron trigger | Timer |
-| Work after the response | `waitUntil` | Background work that shutdown waits for (built for the hub) |
+| Web app files | Workers Static Assets | From memory, with the same headers (built) |
+| HTTPS and visitor's address | Cloudflare (`cf-connecting-ip`) | Own reverse proxy (13.8); its headers are read (built, [SECURITY §8](SECURITY.md#8-http-security-headers)) |
+| Daily cleanup | Cron trigger | Timer (built) |
+| Work after the response | `waitUntil` | Background work that shutdown waits for (built) |
 | Copies | Many Workers, one hub | Exactly one |
 
 Two properties of a Durable Object had to be built by hand: no other event comes in while it waits for its storage,
 and its storage survives a restart.
+
+### The server (13.5)
+
+`pnpm build` puts all it needs into `apps/server/dist/`: the program in one file, the web app and the migrations.
+`node dist/main.cjs` starts it (`pnpm --filter @llm-hub/server start` also reads `apps/server/.env`).
+
+| Setting | |
+|---|---|
+| `PUBLIC_URL` | The site as visitors see it, like `https://llm-hub.example.com`. `http://` only for `localhost` |
+| `NODE_TOKEN`, `TOTP_ENC_KEY`, `API_KEY_PEPPER` | The three secrets, made as in SECURITY §7 |
+| `DATABASE_FILE` | Default `llm-hub.db` in the current folder; made when it does not exist |
+| `HOST`, `PORT` | Default `127.0.0.1` and `8080`. Nobody but the proxy may reach this port (SECURITY §8) |
+
+- **Wrong settings:** the program names them without their values and ends with code 1.
+- **One server per database.** Queue, limits and the PC's connection are in memory (ADR-017). A lock on a file next to the
+  database (`…-lock`) keeps a second server out. It goes away with the process, also after a crash. A new server
+  waits 10 s for the old one to end, then gives up. Admin commands do not need the lock.
+- **Daily cleanup** at 03:00 UTC, and one minute after each start, for machines that are off at night.
+- **Stop** (`SIGTERM`, `SIGINT`), in this order: no new connections; the hub, which ends running answers with an error; clients have 3 s
+  to read that; background work; the database. At most about 5 s, and Docker waits 10.
+- **An error that nobody caught** is logged (`server.crashed`) and ends the process. Docker has to start it again.
+- **Idle connections** stay open for 150 s, longer than Caddy keeps its own (2 minutes). Otherwise a request could meet a
+  connection that is just closing.
+- **Large uploads** are refused before all has arrived. The proxy has to keep its connections open (Caddy does): on one with
+  `Connection: close` the 413 can get lost.
+- **Tried** in a read-only Linux container with the connector and Ollama: about 40 MB of memory, and after a restart the
+  connector is back in about a second.
 
 ### The hub on Node (13.4)
 

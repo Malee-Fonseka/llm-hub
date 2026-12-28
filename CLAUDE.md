@@ -75,7 +75,7 @@ default in BACKLOG §2, and for an ADR marked "Proposed": use it, and name it in
 
 ## Stack (settled — see ADRs)
 
-What the container path adds (Node server, SQLite file, Caddy) is in BACKLOG phase 13. Only the SQLite file (ADR-024) and the hub on Node are built.
+What the container path adds (Node server, SQLite file, Caddy) is in BACKLOG phase 13. The Node server with the SQLite file (ADR-024) and the hub is built; commands, image and Caddy are not.
 
 | Area | Choice |
 |---|---|
@@ -116,6 +116,7 @@ llm-hub/
 │  │  ├─ contract/             # Tests in Node: OpenAI SDK against the real Worker, database backup
 │  │  └─ wrangler.jsonc
 │  ├─ server/                 # The container path (in progress): only what differs from Cloudflare; the rest comes from worker/
+│  │  ├─ src/                 # main.ts, server.ts (start and stop), settings, visitor, web app files, daily cleanup
 │  │  ├─ src/db/              # SQLite file: adapter for Drizzle, migrations, opening
 │  │  ├─ src/hub/             # The hub on Node: connections, storage, WebSocket upgrade
 │  │  └─ test/                # shared/ lets the Worker's tests run on Node and SQLite (vitest.shared.config.ts)
@@ -135,7 +136,8 @@ llm-hub/
 | `pnpm dev` | Worker (`wrangler dev`, local D1 + DO) and Vite dev server together |
 | `pnpm dev:connector` | Connector against local `wrangler dev` and local Ollama (`tsx watch`, settings in `apps/connector/.env`) |
 | `pnpm --filter @llm-hub/connector check:download` | Download check with the real Ollama, about 270 MB (LOCAL_NODE §7) |
-| `pnpm build` | Build protocol, web (into worker assets), worker, connector |
+| `pnpm build` | Build protocol, web (into worker assets), worker, connector, server |
+| `pnpm --filter @llm-hub/server start` | Start the built container server on this machine; settings in ARCHITECTURE §9 or `apps/server/.env` |
 | `pnpm typecheck` / `pnpm lint` / `pnpm test` | Quality gates (all must pass) |
 | `pnpm db:generate` | drizzle-kit: generate SQL migration from `schema.ts` |
 | `pnpm db:migrate:local` / `pnpm db:migrate:remote` | Apply migrations to local / deployed D1 |

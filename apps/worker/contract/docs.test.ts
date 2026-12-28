@@ -56,7 +56,14 @@ it("every link between the documents leads somewhere", () => {
 });
 
 const packageJson = z.object({ license: z.string(), scripts: z.record(z.string(), z.string()) });
-const PACKAGES = ["", "apps/worker/", "apps/web/", "apps/connector/", "packages/protocol/"];
+const PACKAGES = [
+  "",
+  "apps/worker/",
+  "apps/web/",
+  "apps/connector/",
+  "apps/server/",
+  "packages/protocol/",
+];
 
 it("every pnpm command in the guides exists", () => {
   const scripts = (folder: string) =>

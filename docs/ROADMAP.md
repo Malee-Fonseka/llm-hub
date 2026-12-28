@@ -104,7 +104,7 @@ Goal: the same app without Cloudflare, in one container.
 - [x] **13.2 Separate the platform from the app:** what differs sits behind interfaces. Cloudflare behaves as before.
 - [x] **13.3 SQLite file as the database,** with the same tables, migrations and repositories.
 - [x] **13.4 The hub on Node:** WebSocket, storage, timers, one event after the other.
-- [ ] **13.5 The server:** start, settings, web app files, visitor's address behind a proxy, daily cleanup, shutdown.
+- [x] **13.5 The server:** start, settings, web app files, visitor's address behind a proxy, daily cleanup, shutdown.
 - [ ] **13.6 Admin and backup commands** for the container.
 - [ ] **13.7 The same tests on both paths,** in CI.
 - [ ] **13.8 Image and Compose file** with automatic HTTPS; first real deployment on one cloud.

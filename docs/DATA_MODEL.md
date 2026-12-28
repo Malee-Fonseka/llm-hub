@@ -392,7 +392,7 @@ quotas do not depend on the request log (task 4.4, `services/retention.ts`).
 
 ## The SQLite file of the container
 
-Built (task 13.3, ADR-024, `apps/server/src/db/`), but nothing uses it yet: the server comes with 13.5. Tables, migrations,
+Built (tasks 13.3 and 13.5, ADR-024, `apps/server/src/db/`), but not deployable yet (ARCH §9). Tables, migrations,
 repositories and retention are the ones above. One table comes in addition, made by the hub and not by a migration:
 `hub_state` (`key` TEXT PK, `value` TEXT, JSON) has the keys of [the Durable Object storage](#durable-object-storage-nodehub), and
 `alarm`, the time of the next alarm (task 13.4). What differs from D1:

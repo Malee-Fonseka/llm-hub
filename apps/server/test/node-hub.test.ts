@@ -1,125 +1,37 @@
 import { once } from "node:events";
-import { mkdtempSync, rmSync } from "node:fs";
 import { request as httpRequest, type IncomingMessage } from "node:http";
-import type { Socket } from "node:net";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import type { DatabaseSync } from "node:sqlite";
-import { HttpHubClient } from "@llm-hub/worker/adapters/http-hub-client";
+import { DatabaseSync } from "node:sqlite";
 import { FRAME_MAX_BYTES, type EnqueueBody } from "@llm-hub/protocol";
-import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
-import { WebSocket } from "ws";
+import { describe, expect, it, vi } from "vitest";
 import { openDatabase } from "../src/db/open.js";
-import { sqlDatabase } from "../src/db/sqlite-d1.js";
 import { SOCKET_MAX_BYTES } from "../src/hub/node-hub.js";
 import { SqliteHubStorage } from "../src/hub/storage.js";
-import { logged, NODE_TOKEN } from "./log-guard.js";
-import { MIGRATIONS, startSite } from "./site.js";
+import { logged } from "./log-guard.js";
+import {
+  connect,
+  frame,
+  headersFor,
+  HELLO,
+  inventory,
+  MIGRATIONS,
+  newFile,
+  online,
+  PROXY,
+  socketOf,
+  start,
+  undo,
+} from "./site.js";
 
 // What is different from the Durable Object. The rest of the hub is tested by the Worker's own tests, which run here,
 // too (vitest.shared.config.ts).
 
-const root = mkdtempSync(join(tmpdir(), "llm-hub-node-hub-test-"));
-const undo: (() => unknown)[] = [];
-afterEach(async () => {
-  for (const step of undo.splice(0).reverse()) await step();
-});
-afterAll(() => {
-  rmSync(root, { recursive: true, force: true });
-});
-
-let count = 0;
-const newFile = () => join(root, `${String(++count)}.db`);
-function openFile(file = newFile()): DatabaseSync {
-  const db = openDatabase({ file, migrations: MIGRATIONS });
+function openFile(): DatabaseSync {
+  const db = openDatabase({ file: newFile(), migrations: MIGRATIONS });
   undo.push(() => {
-    if (db.isOpen) db.close();
+    db.close();
   });
   return db;
 }
-
-async function start(db = openFile()) {
-  const settings = {
-    DB: sqlDatabase(db),
-    NODE_TOKEN,
-    TOTP_ENC_KEY: "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
-    API_KEY_PEPPER: "ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8=",
-  };
-  const site = await startSite(db, settings, {
-    origin: "https://hub.example.com",
-    visit: () => ({ ip: "192.0.2.1", origin: "https://hub.example.com", secure: true }),
-  });
-  let running = true;
-  const stop = async () => {
-    if (running) await site.stop();
-    running = false;
-  };
-  undo.push(stop);
-  return { ...site, db, stop, client: new HttpHubClient(() => site.hub) };
-}
-type Site = Awaited<ReturnType<typeof start>>;
-
-interface Frame {
-  readonly type: string;
-  readonly id: string;
-  readonly payload: Record<string, unknown>;
-}
-const frame = (type: string, payload: object, id?: string) =>
-  JSON.stringify({ v: 1, type, ts: Date.now(), payload, ...(id === undefined ? {} : { id }) });
-const HELLO = frame("hello", {
-  nodeId: "test-pc",
-  connectorVersion: "0.1.0",
-  engine: { name: "ollama", version: "0.40.22" },
-  gpu: { name: "Test GPU", vramTotalMb: 4096 },
-});
-const inventory = (...names: string[]) =>
-  frame("node.inventory", {
-    models: names.map((name) => ({ name, sizeBytes: 1, modifiedAt: 1 })),
-  });
-
-const headersFor = (more: Record<string, string> = {}) => ({
-  Authorization: `Bearer ${NODE_TOKEN}`,
-  "X-Protocol-Version": "1",
-  ...more,
-});
-
-/** A connector over a real WebSocket. */
-async function connect({ port }: Pick<Site, "port">, more?: Record<string, string>) {
-  const ws = new WebSocket(`ws://127.0.0.1:${String(port)}/node/connect`, {
-    headers: headersFor(more),
-  });
-  const frames: Frame[] = [];
-  let pongs = 0;
-  ws.on("message", (data: Buffer) => {
-    const text = data.toString("utf8");
-    if (text === "pong") pongs += 1;
-    else frames.push(JSON.parse(text) as Frame);
-  });
-  const closed = new Promise<{ code: number; reason: string }>((resolve) => {
-    ws.on("close", (code, reason) => {
-      resolve({ code, reason: reason.toString() });
-    });
-  });
-  undo.push(() => {
-    ws.terminate();
-  });
-  await once(ws, "open");
-  const next = (type: string) =>
-    vi.waitFor(() => {
-      const at = frames.findIndex((f) => f.type === type);
-      const [found] = at < 0 ? [] : frames.splice(0, at + 1).slice(-1);
-      if (found === undefined) throw new Error(`no ${type} yet`);
-      return found;
-    });
-  return { ws, closed, next, pongs: () => pongs };
-}
-async function online(site: Site) {
-  const connector = await connect(site);
-  connector.ws.send(HELLO);
-  await connector.next("hello.ack");
-  return connector;
-}
-const socketOf = (ws: WebSocket) => (ws as unknown as { readonly _socket: Socket })._socket;
 
 const question = (): EnqueueBody => ({
   requestId: crypto.randomUUID(),
@@ -198,12 +110,16 @@ describe("a connector", () => {
     expect((await site.client.state()).online).toBe(false);
   });
 
-  it.each(["/v1/models", "/node/connect"])("does not take away %s with HTTP/2", async (path) => {
+  it.each([
+    ["/health", 200],
+    ["/node/connect", 426],
+  ])("does not take away %s with HTTP/2", async (path, status) => {
     const { port } = await start();
-    const headers = { Connection: "Upgrade, HTTP2-Settings", Upgrade: "h2c" };
+    const headers = { ...PROXY, Connection: "Upgrade, HTTP2-Settings", Upgrade: "h2c" };
     const request = httpRequest({ port, path, headers }).end();
     const [answer] = (await once(request, "response")) as [IncomingMessage];
-    expect(Buffer.concat((await answer.toArray()) as Buffer[]).toString()).toBe("plain http");
+    answer.resume();
+    expect(answer.statusCode).toBe(status);
   });
 
   it.each([
@@ -243,15 +159,16 @@ describe("an error while an event is handled", () => {
 
 describe("a restart", () => {
   it("keeps a pause and the models, and ends what was running", async () => {
-    const file = newFile();
-    const before = await start(openFile(file));
+    const before = await start();
     const { ws } = await online(before);
     ws.send(inventory("m:1"));
     const opId = await before.client.startOp({ kind: "pull", name: "m:2" });
     await before.client.setPaused(true);
 
-    // As after a crash: the first hub was never stopped.
-    const after = await start(openFile(file));
+    // As after a crash: the state of a server that was not stopped.
+    const file = newFile();
+    before.db.exec(`VACUUM INTO '${file}'`);
+    const after = await start(file);
     expect(await after.client.state()).toMatchObject({
       online: false,
       paused: true,
@@ -337,14 +254,15 @@ describe("a stop", () => {
     const texts = [running, waiting].map(({ body }) => new Response(body).text());
     await site.stop();
     const all = "SELECT status, error_code FROM request_logs";
-    const rows = site.db
+    const db = new DatabaseSync(site.file);
+    const rows = db
       .prepare(all)
       .all()
       .map((row) => ({ ...row }));
     expect(rows).toEqual([{ status: "error", error_code: "node_disconnected" }]);
     for (const text of await Promise.all(texts)) expect(text).toContain("NODE_DISCONNECTED");
     expect(await closed).toEqual({ code: 1001, reason: "server_stopping" });
-    site.db.close(); // nothing needs it any more
+    db.close();
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(logged("hub.event_failed")).toEqual([]);
   });

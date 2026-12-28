@@ -21,6 +21,9 @@ backups/
 # History of the connector in development
 history.db*
 
+# The container's database: chats and password hash
+llm-hub.db*
+
 # OS and editor
 .DS_Store
 Thumbs.db

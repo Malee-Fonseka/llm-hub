@@ -347,6 +347,17 @@ which on another platform the visitor could have written. Pages and `/health` ca
 browsers reach them over https (HSTS above, and `.dev` is HTTPS-only in browsers). The connector
 refuses a `ws://` `HUB_URL` unless the host is local (LOCAL_NODE §2).
 
+**In the container** (task 13.5, ARCH §9, `apps/server/src/visit.ts`) one setting, `PUBLIC_URL`, is the site's own origin for the CSRF
+check, whatever name the proxy uses inside. With `https` there must be **exactly one** proxy, the installation's own:
+- The visitor's address is the **last** entry of `X-Forwarded-For`, the one that the proxy wrote. What stands before it, and
+  `cf-connecting-ip`, the visitor can invent. If it is missing or no address, failed logins count for "unknown".
+- A request counts as https only when the last `X-Forwarded-Proto` says so. Without the header the API refuses it.
+- **Nobody but the proxy may reach the server's port.** Whoever does can invent an address for each guess and get around the
+  lockout. So the server listens on `127.0.0.1` unless `HOST` says something else.
+- With a second proxy in front, such as a cloud's load balancer, all visitors have that one's address and share one lockout.
+
+With `PUBLIC_URL=http://localhost…` neither header counts, and only requests to a local host name are accepted.
+
 ## 9. Untrusted model output
 
 Model output is untrusted text. Render with react-markdown **without** `rehype-raw` (no HTML),
@@ -466,6 +477,7 @@ end of version 1 (task 7.1): all green; the rows about lockout, copied cookies, 
 | [x] | Lockout per address, IPv6 network and for all strangers; a known browser stays free; no extra guesses at the same moment | `worker/test/auth-service.test.ts`, `auth-routes.test.ts`, `db.test.ts`, `worker/contract/attacks.test.ts` |
 | [x] | A new node token ends the open connection; a false PC cannot write without end or fill the log | `worker/test/node.test.ts`, `node-audit.test.ts`, `inference.test.ts`, `worker/contract/attacks.test.ts` |
 | [x] | A client that does not read its answer cannot fill the hub's memory (ARCH §3) | `worker/test/unread.test.ts` |
+| [x] | Container: visitors cannot invent their address or https, wrong settings are named without values, pages never show other files | `server/test/server.test.ts`, `settings.test.ts`, `pages.test.ts`, `main.test.ts` |
 | [x] | Bodies are not read further than their limit | `worker/test/read-text.test.ts`, `worker/contract/attacks.test.ts` |
 | [x] | Leaving before the end of an answer uses the monthly quota | `worker/test/usage.test.ts`, `worker/contract/attacks.test.ts` |
 | [x] | A busy API key does not keep another one out; the quota is exceeded at most as far as ARCHITECTURE §3 says | `worker/contract/attacks.test.ts`, `worker/test/inference.test.ts`, `usage.test.ts` |

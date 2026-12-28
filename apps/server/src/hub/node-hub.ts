@@ -58,6 +58,7 @@ export class NodeHub implements HubEndpoint {
   private readonly works = new Set<Promise<unknown>>();
   private readonly storage: SqliteHubStorage;
   private hub: Hub<NodeSocket>;
+  private stopping = false;
 
   /** `sqlite` stays the caller's: close it after `stop`. */
   constructor(
@@ -96,6 +97,10 @@ export class NodeHub implements HubEndpoint {
 
   /** A connector whose token was right. */
   accept(ws: WebSocket, login: ConnectorLogin): void {
+    if (this.stopping) {
+      ws.terminate(); // it came in while the others were sent away
+      return;
+    }
     const socket = new NodeSocket(ws);
     ws.on("message", (data, isBinary) => {
       // Safe: `ws` hands out a Buffer unless `binaryType` was changed.
@@ -132,6 +137,7 @@ export class NodeHub implements HubEndpoint {
    * all that has been written. Call it when no new requests can come in.
    */
   async stop(): Promise<void> {
+    this.stopping = true;
     await this.turn(() => undefined); // what has already happened comes first
     const open = [...this.sockets].filter(({ ws }) => ws.readyState !== ws.CLOSED);
     const closed = open.map(({ ws }) => new Promise((resolve) => ws.once("close", resolve)));

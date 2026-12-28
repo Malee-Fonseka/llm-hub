@@ -470,6 +470,14 @@ Background: idea [03](ideas/03-deploy-on-major-clouds.md). ADR-017.
   properly; the refusal to start twice on the same file.
 - **13.1:** version 2 of `@hono/node-server` works with Hono 5 and passes on a client that leaves. At a plain stop, a running
   answer broke off without an error event, so the shutdown has to send one first.
+- **As built (2026-12-28):** ARCH §9 "The server", SEC §8 "In the container".
+  - Exactly one proxy, and no setting for more: until somebody needs it, a second one is only documented.
+  - The hub's tests and the Worker's own tests on Node now run against this server.
+  - For 13.6: `lockDatabase` can keep a server out while a file is replaced. Commands that only write rows do not need it.
+  - For 13.8: `HOST=0.0.0.0` in the image, and **never publish that port**. Volume for the folder of the database (WAL needs a
+    real file system, not a folder of Windows). Caddy must pass `http://` requests to the API on, or refuse them, instead of redirecting them
+    (SEC §8). It can compress the web app; streamed answers must not wait for it. Health check: `/health`.
+  - `server.stopped` is the last line of a clean stop. On Windows there are no signals, so the test of it runs in CI only.
 
 ### 13.6 Admin and backup commands
 - **Approach:** `admin:create` and `db:backup` run `wrangler` today. Put the access to the database behind an interface and

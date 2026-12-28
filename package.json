@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "pnpm --parallel --filter @llm-hub/worker --filter @llm-hub/web dev",
     "dev:connector": "pnpm --filter @llm-hub/connector dev",
-    "build": "pnpm --filter @llm-hub/web build && pnpm --filter @llm-hub/worker build && pnpm --filter @llm-hub/connector build",
+    "build": "pnpm --filter @llm-hub/web build && pnpm --filter @llm-hub/worker build && pnpm --filter @llm-hub/connector build && pnpm --filter @llm-hub/server build",
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
