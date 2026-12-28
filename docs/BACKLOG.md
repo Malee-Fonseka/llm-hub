@@ -48,12 +48,12 @@ SECURITY.md, `DM` = DATA_MODEL.md, `API` = API.md, `NODE §n` = LOCAL_NODE.md.
 | 13.5 | Server | 13.3, 13.4 | |
 | 13.6 | Admin and backup commands | 13.3 | D28 |
 | 13.7 | Same tests on both paths | 13.5 | |
-| 13.8 | Image and Compose file | 13.5, 13.6 | D29, D30 |
+| 13.8 | Image and Compose file | 13.5, 13.6 | D29 |
 | 13.9 | Audit of the container path | 13.8 | |
 | 14.1 | Setup command for Cloudflare | 10.4 | |
 | 14.2 | PC setup without building | 12.4 | D31 |
 | 14.3 | Releases | 10.7, 13.8, 14.2 | D32 |
-| 14.4 | Cloud guides | 13.9, 14.3 | **D30**, D33 |
+| 14.4 | Cloud guides, first real deployment: **on hold until the accounts exist** | 13.9, 14.3 | **D30**, D33 |
 | 14.5 | Updating | 14.3 | |
 | 14.6 | Complete documentation | 14.1–14.5, 9.1 | D34 |
 | 14.7 | Trial by somebody new | 14.6 | |
@@ -87,7 +87,7 @@ the ones marked **owner must choose** have to be answered, and only before the t
 | D27 | 12.4 | Is the local page on by default? | Yes, on `127.0.0.1` only, with a setting to turn it off |
 | D28 | 13.6 | Can data move from Cloudflare to a container? | One way, from the file of `pnpm db:backup`: built with 13.6 |
 | D29 | 13.8 | Which processors? | x86 and ARM: ARM machines are often cheaper |
-| D30 | 13.8, 14.4 | Which cloud first, and who pays for the trials? | **Owner must choose** before anything is created. Suggested: GCP, because one small VM can stay free |
+| D30 | 14.4 | Which cloud first, and who pays for the trials? | **Owner must choose** before anything is created; put off on 2026-12-28. Suggested: GCP, because one small VM can stay free |
 | D31 | 14.2 | macOS for the PC side? | Not supported: Docker on a Mac cannot use its graphics chip |
 | D32 | 14.3 | Where are images published? | GitHub's container registry |
 | D33 | 14.4 | Oracle Cloud? | Not promised. One sentence: the container should run there, untested |
@@ -100,7 +100,7 @@ the ones marked **owner must choose** have to be answered, and only before the t
 |---|---|
 | 9.9 | Deploy 9.2–9.8, then make a backup (`pnpm db:backup --remote`) |
 | 10.7 | Create the new repository, push the first commit, switch it to public, turn on GitHub's security features |
-| 13.8, 14.4 | Accounts, VMs and domain names on the clouds, with a spending limit |
+| 14.4 | Accounts, VMs and domain names on the clouds, with a spending limit |
 | 14.3 | Allow the workflow to publish images |
 | 14.7 | Find somebody to try it |
 | Always | Review and commit |
@@ -507,8 +507,11 @@ Background: idea [03](ideas/03-deploy-on-major-clouds.md). ADR-017.
 ### 13.8 Image and Compose file
 - **Approach:** like the connector's image: several stages, slim, not root, read-only, no capabilities. `infra/server/` with
   the app and Caddy for HTTPS certificates, volumes for database and certificates, only ports 80 and 443 open.
-- **First real deployment (D30):** only after the maintainer has chosen the cloud and created the VM. Look at memory use:
-  small free VMs have about 1 GB.
+- **No cloud needed:** tested on a PC, with certificates that Caddy makes itself. The first real deployment is part of 14.4.
+- **From Caddy's and Docker's documentation, not tried yet:**
+  - Caddy ignores addresses that a visitor claims, unless `trusted_proxies` is set. The lockout needs that.
+  - Never `flush_interval -1`: with it, Caddy goes on when the client has left. Event streams are passed on at once anyway.
+  - Publish the ports on IPv4 only: with a normal Docker network, all IPv6 visitors would have one address and share a lockout.
 - **Docs:** ARCH §8 and §9, a first guide.
 
 ### 13.9 Security audit of the container path
@@ -546,6 +549,9 @@ Background: idea [06](ideas/06-easy-deployment.md).
 - **Security:** only this workflow may write packages; actions stay pinned.
 
 ### 14.4 Guides
+- **On hold** until the maintainer has created the accounts. Skip it.
+- **First real deployment (D30):** real certificates, firewall, and memory use, which nobody has tried before: small free VMs
+  have about 1 GB.
 - **Approach:** one common page for the container and one short page per cloud, because only creating the VM differs: size,
   firewall, domain name, costs with a date, how to delete everything again. Each one followed on a real account.
 - **Costs:** never create anything that costs money without asking.

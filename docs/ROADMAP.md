@@ -107,7 +107,7 @@ Goal: the same app without Cloudflare, in one container.
 - [x] **13.5 The server:** start, settings, web app files, visitor's address behind a proxy, daily cleanup, shutdown.
 - [x] **13.6 Admin and backup commands** for the container.
 - [x] **13.7 The same tests on both paths,** in CI.
-- [ ] **13.8 Image and Compose file** with automatic HTTPS; first real deployment on one cloud.
+- [ ] **13.8 Image and Compose file** with automatic HTTPS, tested on a PC. The first real deployment is part of 14.4.
 - [ ] **13.9 Security audit of the container path.**
 
 **Acceptance:** the OpenAI SDK, the web app and the connector work against the container exactly as against
@@ -122,7 +122,8 @@ Goal: a stranger gets from nothing to the first answer with one short page.
 - [ ] **14.1 Setup command for Cloudflare:** database, secrets, migrations, deployment and user in one guided run.
 - [ ] **14.2 PC setup without building:** ready connector image; NVIDIA, AMD or no graphics card.
 - [ ] **14.3 Releases:** version numbers, changelog, published images.
-- [ ] **14.4 Guides** for AWS, Azure and GCP, each tried on a real account.
+- [ ] **14.4 Guides** for AWS, Azure and GCP, each tried on a real account. **On hold until the maintainer has created the
+      accounts:** skip it, the other tasks go on.
 - [ ] **14.5 Updating** on both paths, with a backup first; hub and connector say so when their versions do not fit.
 - **9.1 Comparison with similar platforms** (see phase 9) is done here.
 - [ ] **14.6 Complete documentation,** covering every aspect of the project: using it, running it, its API, how it is
