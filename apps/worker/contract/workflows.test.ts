@@ -247,6 +247,19 @@ describe("what they may do", () => {
     expect(job("deploy.yml", "deploy")).not.toMatch(/^ +cache:/m);
   });
 
+  it("nobody outside chooses which commit CI checks out", () => {
+    // Its own button asks for nothing, so `ref` is empty unless another workflow gives it.
+    expect(block(read("ci.yml"), /^ {2}workflow_dispatch:$/).trim()).toBe("");
+    expect(job("deploy.yml", "quality")).not.toContain("with:");
+    expect(block(job("update.yml", "quality"), /^ {4}with:$/).trim()).toBe(
+      "ref: ${{ needs.merge.outputs.commit }}",
+    );
+    expect(job("update.yml", "merge")).not.toMatch(
+      /inputs\.|github\.event\.(?!repository\.private)/,
+    );
+    expect(block(read("update.yml"), /^ {2}workflow_dispatch:$/).trim()).toBe("");
+  });
+
   it("the two jobs of CI test every package together", () => {
     const tests = (name: string) => /run: pnpm (.*)test$/m.exec(job("ci.yml", name))?.[1]?.trim();
     expect(tests("quality")).toBe('--filter "!@llm-hub/server"');

@@ -103,7 +103,7 @@ function connect(request: Request): Promise<unknown> {
 export const exports = {
   default: {
     fetch: (request: Request) =>
-      request.headers.has("upgrade") && request.url.startsWith(ORIGIN)
+      request.headers.has("upgrade") && new URL(request.url).origin === ORIGIN
         ? connect(request)
         : server.ask(request, cloudflareVisit(request)),
   },

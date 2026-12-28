@@ -59,7 +59,7 @@ it("the app answers the same paths as on Cloudflare", () => {
     /"run_worker_first": \[(.*)\]/.exec(repository("worker/wrangler.jsonc")) ?? [];
   const patterns = list.split(",").map((part) => part.trim().replaceAll('"', ""));
   expect(patterns).toHaveLength(4);
-  for (const pattern of patterns) expect(isAppPath(pattern.replace("*", "x"))).toBe(true);
+  for (const pattern of patterns) expect(isAppPath(pattern.replaceAll("*", "x"))).toBe(true);
   for (const path of ["/", "/api", "/apix", "/healthy", "/x/api/"])
     expect(isAppPath(path)).toBe(false);
 });

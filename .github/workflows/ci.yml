@@ -8,6 +8,8 @@ on:
   workflow_dispatch:
   workflow_call:
     inputs:
+      # Only update.yml sets it, to the merge that it made itself. Never pass on what a visitor or a pull request can
+      # choose: a run on `main` can write to the cache that other runs read.
       ref:
         description: The commit to check. Empty means the one that started the workflow.
         type: string
