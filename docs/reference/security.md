@@ -213,7 +213,9 @@ its two volumes. Caddy runs as root with one right, to open ports below 1024. Wh
 - The lockfile is committed. CI fails on known weaknesses of high or critical severity in what is deployed.
 - Actions and images are pinned. They are updated by hand for a release, so a fix in a base image arrives only with a new version.
 - CI for pull requests gets no secrets and may only read. Deploy and Update run only in a private copy and only by hand.
-- Only the two steps that talk to Cloudflare get the deployment token.
+- Only the two steps that talk to Cloudflare get the deployment token, and their job uses no cache.
+- CI checks only the commit that started it. Update runs it on the branch `update`, so a new version cannot write to the cache of `main` before
+  it has passed.
 - A test looks for ids, addresses and e-mail addresses of an installation in every file.
 
 **Known and accepted**

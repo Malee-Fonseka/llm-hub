@@ -172,7 +172,7 @@ Only you should have write access: every workflow there can read the token.
 |---|---|
 | Files in `.github/workflows` have changed. They decide who gets which token | Look at the change, then merge on your PC with the commands from the summary |
 | Your own changes conflict | Merge on your PC: `git fetch upstream`, `git merge upstream/main`, solve the conflicts, `git push` |
-| A check fails | Wait for the next version, or look at the branch `update` |
+| A check fails | Open the run that the summary links to: the checks are a CI run of their own, on the branch `update`. Fix it there, or wait for the next version |
 
 ## Change a secret
 

@@ -264,7 +264,7 @@ Once a stream has started with status 200, an error is its last event. The full 
 | Workflow | Does |
 |---|---|
 | `ci.yml` | Checks every push: `quality` (Cloudflare path and everything shared) and `container` (server, image and proxy) |
-| `update.yml` | Merges a new public version into a private copy, checks it, then moves `main`. Never deploys |
+| `update.yml` | Merges a new public version into the branch `update` of a private copy, starts `ci.yml` there and waits for it, then moves `main`. Never deploys |
 | `deploy.yml` | Runs all checks, applies waiting migrations, deploys, and checks the live site |
 
 **Migrations are applied just before the new code is live.** So the old version has to work with them: a migration only adds. Remove
