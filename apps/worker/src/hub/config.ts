@@ -28,6 +28,15 @@ export const QUEUE_FULL_RETRY_AFTER_SEC = 10;
 export const ANSWER_MAX_BYTES = 1_000_000;
 
 /**
+ * What may wait in memory for a client that does not read, above it the client is cut off. One answer:
+ * about 17,000 pieces, which is more than two minutes of a fast model, so a short gap in a phone's
+ * connection does no harm.
+ */
+export const UNREAD_MAX_BYTES = 4_000_000;
+/** The same for all answers together. A Durable Object has 128 MB. */
+export const UNREAD_TOTAL_MAX_BYTES = 32_000_000;
+
+/**
  * Connections per minute that are written to `audit_log`; the rest are only in the Worker's log. The
  * connector waits longer after each failure, so only a wrong one gets here.
  */

@@ -21,7 +21,8 @@ human-readable spec, kept in step with it.
 - One connector at a time. A new authenticated connection replaces the existing one; the old socket is
   closed with `4000 replaced`.
 - Text frames only, UTF-8 JSON. Max frame size enforced by the runtime is 32 MiB; the protocol
-  limits frames to **1 MiB** (validate before sending; reject larger with `4413`).
+  limits frames to **1 MiB** (validate before sending; reject larger with `4413`). In the container (ARCH §9) the runtime's
+  limit is 2 MiB, and a larger frame closes with `1009`: reconnect.
 
 ## 2. Liveness
 
@@ -117,6 +118,7 @@ Mapping to public API codes is in API.md.
 | Code | Meaning | Connector action |
 |---|---|---|
 | 1000 | normal | reconnect |
+| 1001 | the server stops (container only) | reconnect |
 | 4000 | replaced by a newer connection | stay running, do not reconnect (§3, D1) |
 | 4400 | protocol error | reconnect with backoff, log loudly |
 | 4401 | unauthorized, also when the token was changed while connected | exit non-zero |

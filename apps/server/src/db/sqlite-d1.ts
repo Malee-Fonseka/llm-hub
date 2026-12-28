@@ -83,7 +83,7 @@ export function sqlDatabase(db: DatabaseSync): SqlDatabase {
 }
 
 /** Does the work now. An error becomes a rejection, as from D1. */
-function answer<T>(work: () => T): Promise<T> {
+export function answer<T>(work: () => T): Promise<T> {
   return new Promise((resolve) => {
     resolve(work());
   });

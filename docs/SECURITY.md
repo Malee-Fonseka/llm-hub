@@ -465,6 +465,7 @@ end of version 1 (task 7.1): all green; the rows about lockout, copied cookies, 
 | [x] | CSRF: wrong Origin, missing Origin, form content type → rejected | `worker/test/csrf.test.ts` |
 | [x] | Lockout per address, IPv6 network and for all strangers; a known browser stays free; no extra guesses at the same moment | `worker/test/auth-service.test.ts`, `auth-routes.test.ts`, `db.test.ts`, `worker/contract/attacks.test.ts` |
 | [x] | A new node token ends the open connection; a false PC cannot write without end or fill the log | `worker/test/node.test.ts`, `node-audit.test.ts`, `inference.test.ts`, `worker/contract/attacks.test.ts` |
+| [x] | A client that does not read its answer cannot fill the hub's memory (ARCH §3) | `worker/test/unread.test.ts` |
 | [x] | Bodies are not read further than their limit | `worker/test/read-text.test.ts`, `worker/contract/attacks.test.ts` |
 | [x] | Leaving before the end of an answer uses the monthly quota | `worker/test/usage.test.ts`, `worker/contract/attacks.test.ts` |
 | [x] | A busy API key does not keep another one out; the quota is exceeded at most as far as ARCHITECTURE §3 says | `worker/contract/attacks.test.ts`, `worker/test/inference.test.ts`, `usage.test.ts` |

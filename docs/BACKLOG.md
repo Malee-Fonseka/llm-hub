@@ -450,6 +450,13 @@ Background: idea [03](ideas/03-deploy-on-major-clouds.md). ADR-017.
 - **Slow clients (13.1):** cut off a client when too much of its answer is waiting, and limit the sum of all. Catch and log
   the errors of every event handler.
 - **Also:** the size limit of a frame, closing with 1001 at shutdown.
+- **As built (2026-12-28):** ARCH §9 "The hub on Node", §3 "Clients that do not read".
+  - Neither of the two ways: a turn of the event loop for **every** event, not only for those of sockets. Calls from the app overlapped, too.
+  - All of the Worker's hub tests also run on Node. `test/shared/` and `test/site.ts` in `apps/server` take the place of Cloudflare.
+  - For 13.5: `shouldUpgradeCallback: isConnectorUpgrade` is a must, or requests that offer HTTP/2 get no answer. `toRequest` makes
+    the `Request`, so it can also note the address of the connection. Stop in this order: no new connections, `hub.stop()`, wait
+    for the app's own `waitUntil` work, close the database.
+  - For 13.6: a backup of the file would contain `hub_state`, which D1 must not get. Leave it out.
 
 ### 13.5 The server
 - **Approach:** `@hono/node-server` (new dependency) with the same `createApp`. Settings from environment variables with zod;

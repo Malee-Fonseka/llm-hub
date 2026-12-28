@@ -158,6 +158,7 @@ Defaults (configurable via Worker vars passed in requests, or constants in `hub/
 | First-token timeout | 120 s (model cold-load on a laptop) → `TIMEOUT_FIRST_TOKEN` |
 | Idle timeout between deltas | 30 s → `TIMEOUT_IDLE` |
 | Max request duration | 10 min |
+| Text that waits for a client that does not read | 4 MB for one answer, 32 MB for all together |
 | Presence: offline if no auto-pong for | 60 s (via `getWebSocketAutoResponseTimestamp`) |
 
 **Load test** (tasks 7.6 and 11.4). `pnpm load:test <address> [model] [--parallel <n>]` sends 64 to 87 questions through
@@ -200,6 +201,12 @@ queue's order, if it does not fit, holds back those behind it, so each gets its 
   places are free. Chats have no such limit, but share the 8 places: two busy keys can fill them.
 - The next API request comes from the key whose last turn is longest ago. A request that has to wait for another model can
   be overtaken by each other key about once, never without end. The turns are in memory, like the rate windows.
+
+**Clients that do not read** (task 13.4). Nothing slows the PC down, so what a client does not read waits in the hub's memory.
+Before a piece of an answer is written, `hub/unread-limit.ts` looks at what waits. Above 4 MB, more than two minutes of a fast
+model, it cuts this client off; when all answers together have more than 32 MB, the one with the most. The connection
+breaks, the PC stops, and the request is logged as `cancelled`. An answer in one piece is never cut off by its own size.
+On Cloudflare an answer that has already ended is not counted: the runtime does not say what is left of it.
 
 **Quota.** The Worker checks the monthly quota before a request, the hub counts the tokens after it. Requests that were
 accepted before can exceed it, at most by about (requests at once + 4 waiting) × (context length + longest answer). With
@@ -453,22 +460,38 @@ pnpm --filter @llm-hub/worker exec wrangler d1 execute DB --remote --command "AL
 
 ## 9. The container path (planned, phase 13)
 
-Tried (below). Built so far: the separate shared part (13.2, §6) and the database (13.3, `apps/server`). ADR-017: the same app in one Node container on a small VM (AWS, Azure, GCP) or any machine with
+Tried (below). Built so far: the separate shared part (13.2, §6), the database (13.3) and the hub (13.4), both in `apps/server`. ADR-017: the same app in one Node container on a small VM (AWS, Azure, GCP) or any machine with
 Docker. It replaces version 1's plan with Lambda, Postgres and API Gateway.
 
 | Piece | Cloudflare (today) | Container (planned) |
 |---|---|---|
 | Web app, routes, services, repositories, encoders, protocol, connector | shared | shared, unchanged |
 | Start and settings | Worker entry, bindings, `wrangler` secrets | Node server, environment variables |
-| Hub | `NodeHub` Durable Object: hibernating WebSocket, storage, alarm | One hub in the process: WebSocket server, storage in SQLite, timers |
+| Hub | `NodeHub` Durable Object: hibernating WebSocket, storage, alarm | One hub in the process: WebSocket server, storage in SQLite, timers (built, below) |
 | Database | D1 | SQLite file, same tables and migrations (built: [DATA_MODEL](DATA_MODEL.md#the-sqlite-file-of-the-container)) |
 | HTTPS and visitor's address | Cloudflare (`cf-connecting-ip`) | Own reverse proxy |
 | Daily cleanup | Cron trigger | Timer |
-| Work after the response | `waitUntil` | Background work that shutdown waits for |
+| Work after the response | `waitUntil` | Background work that shutdown waits for (built for the hub) |
 | Copies | Many Workers, one hub | Exactly one |
 
-Two properties of a Durable Object have to be built by hand: no other event comes in while it waits for its storage,
-and its storage survives a restart. Details in [BACKLOG](BACKLOG.md) phase 13.
+Two properties of a Durable Object had to be built by hand: no other event comes in while it waits for its storage,
+and its storage survives a restart.
+
+### The hub on Node (13.4)
+
+`apps/server/src/hub/`: `node-hub.ts` holds the connections and brings the events to the shared `Hub`, `storage.ts` is a table in the
+database file ([DATA_MODEL](DATA_MODEL.md#the-sqlite-file-of-the-container)), `upgrade.ts` is the way of a connector into the hub.
+
+- **One event after the other.** Each event (a call, a frame, a close, the alarm) gets a turn of Node's event loop of its own.
+  Storage and database answer at once, so all that follows from it is finished before the next turn. Without this,
+  five equal downloads at the same instant all started. **A handler in the hub must therefore not wait for anything slower**,
+  such as the network, between reading and changing its state.
+- **Connecting.** The app checks the token like any other request. When it is right, the app answers 204 inside the process, and
+  only then the socket becomes a WebSocket. The access log has this 204, where Cloudflare has 101.
+- **Errors** in an event are logged (`hub.event_failed`) and do not end the process. A failed alarm rings again after a minute.
+- **Large frames:** above 1 MiB the hub closes with 4413, as on Cloudflare; above 2 MiB `ws` closes with 1009 before the frame is in memory.
+- **Stopping:** connections are closed with 1001, so running and waiting answers end with `node_disconnected`, and the hub waits
+  until all is written. A connector that does not answer is cut off after 2 s.
 
 ### What the spike showed (13.1, 2026-12-28)
 

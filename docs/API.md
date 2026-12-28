@@ -171,7 +171,7 @@ lower-case API codes above in one place (`openai/errors.ts`, used by the Worker 
 
 The error middleware sets `Retry-After` whenever the error carries `retryAfterSec` (the hub sends
 it with `RATE_LIMITED`, `KEY_QUEUE_FULL` and `QUEUE_FULL`).
-| `CANCELLED` | not sent (client is gone); logged with status `cancelled`, HTTP 499 |
+| `CANCELLED` | not sent (client is gone, or was cut off because it did not read: ARCH §3); logged with status `cancelled`, HTTP 499 |
 
 ### Client example (for docs/tests)
 ```python

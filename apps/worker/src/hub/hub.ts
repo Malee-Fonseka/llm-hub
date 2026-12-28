@@ -48,6 +48,7 @@ import { SOCKET_OPEN, type HubPlatform, type HubSocket } from "./platform.js";
 import { isOnline } from "./presence.js";
 import { rejection, ResponseSink } from "./response-sink.js";
 import { TitleSink } from "./title-sink.js";
+import { UnreadLimit } from "./unread-limit.js";
 
 /** Per-socket state, kept with the socket so it survives hibernation. */
 interface Attachment {
@@ -140,6 +141,7 @@ export class Hub<S extends HubSocket> {
   private readonly ops: OpTracker;
   private readonly audit: AuditRepository;
   private readonly auditedConnections = new RateLimiter();
+  private readonly unreadLimit = new UnreadLimit();
 
   constructor(
     private readonly platform: HubPlatform<S>,
@@ -441,7 +443,7 @@ export class Hub<S extends HubSocket> {
       this.inference.clientCancelled(body.requestId);
     };
     const encoder = encoderFor(body.output, { requestId: body.requestId, now: Date.now() });
-    const sink = new ResponseSink(encoder, cancelled, body.record !== undefined);
+    const sink = new ResponseSink(encoder, cancelled, body.record !== undefined, this.unreadLimit);
     // A disconnect before the response starts. The Worker also calls `/cancel`, because Cloudflare
     // does not promise that the client's signal reaches a Durable Object.
     request.signal.addEventListener("abort", cancelled);
