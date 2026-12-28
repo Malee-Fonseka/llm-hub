@@ -8,6 +8,7 @@
     "test",
     "vitest.config.ts",
     "vitest.shared.config.ts",
-    "vitest.contract.config.ts"
+    "vitest.contract.config.ts",
+    "vitest.image.config.ts"
   ]
 }

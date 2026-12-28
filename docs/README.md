@@ -17,7 +17,7 @@ For people who want to use llm-hub: the [README](../README.md) of the project. T
 | What is next? | [ROADMAP](ROADMAP.md) |
 | How is a task done, and what is still undecided? | [BACKLOG](BACKLOG.md) |
 | What was decided, and why? | [DECISIONS](DECISIONS.md), starting with its status table |
-| How does it work **today**? | [ARCHITECTURE](ARCHITECTURE.md), [API](API.md), [DATA_MODEL](DATA_MODEL.md), [CONNECTOR_PROTOCOL](CONNECTOR_PROTOCOL.md), [SECURITY](SECURITY.md), [LOCAL_NODE](LOCAL_NODE.md) |
+| How does it work **today**? | [ARCHITECTURE](ARCHITECTURE.md), [API](API.md), [DATA_MODEL](DATA_MODEL.md), [CONNECTOR_PROTOCOL](CONNECTOR_PROTOCOL.md), [SECURITY](SECURITY.md), [LOCAL_NODE](LOCAL_NODE.md), [CONTAINER](CONTAINER.md) |
 | Where do the plans come from? | [ideas](ideas/README.md): background, not tasks |
 
 ## When documents disagree

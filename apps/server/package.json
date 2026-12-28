@@ -8,6 +8,7 @@
     "build": "node build.mjs",
     "start": "node --env-file-if-exists=.env dist/main.cjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test:image": "vitest run --config vitest.image.config.ts",
     "test": "vitest run && vitest run --config vitest.shared.config.ts && vitest run --config vitest.contract.config.ts"
   },
   "dependencies": {

@@ -98,6 +98,10 @@ export class LlmHubServer {
         // `closeIdleConnections` would throw away what a slow client has not read yet.
         outgoing.once("close", () => {
           if (this.stopped !== undefined) incoming.socket.end();
+          // An answer can come before all of a large body. `@hono/node-server` then throws the rest away, up to a limit,
+          // because the proxy sends other visitors' requests on the same connection. But the stream that the app has read
+          // from would pause it each time, until the connection is cut with the next request on it.
+          incoming.removeAllListeners("data");
         });
         void listener(incoming, outgoing);
       },

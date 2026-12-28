@@ -1,0 +1,33 @@
+# The proxy in front of the app (docs/CONTAINER.md, SECURITY §8). It gets and renews the certificate by itself.
+{
+	# Nobody changes the settings while it runs. A new Caddyfile needs `docker compose restart caddy`.
+	admin off
+	# At a stop, running answers have this long. Without it, Caddy waits until Docker kills it.
+	grace_period 3s
+	servers {
+		# Not HTTP/3: its port is not open.
+		protocols h1 h2
+	}
+}
+
+# It tells the app the visitor's address, and drops what the visitor claims about it. The lockout after wrong logins
+# depends on that, so there is no `trusted_proxies` here.
+{$DOMAIN} {
+	# Only the web app: a compressed answer of the model would wait for more text.
+	@pages not path /api/* /v1/* /node/* /health
+	encode @pages zstd gzip
+	# No `flush_interval -1`: with it, a model would go on writing for a client that has left.
+	reverse_proxy app:8080
+}
+
+http://{$DOMAIN} {
+	# The app refuses these. A redirect would hide that a key or a password has just crossed the network unprotected.
+	# (`handle`, because Caddy would otherwise redirect first, in whatever order the lines are.)
+	@api path /api/* /v1/* /node/*
+	handle @api {
+		reverse_proxy app:8080
+	}
+	handle {
+		redir https://{$DOMAIN}{uri} permanent
+	}
+}

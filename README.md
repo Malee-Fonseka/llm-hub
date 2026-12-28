@@ -8,7 +8,8 @@ it has the login, the API keys, the chat and the usage numbers. You deploy your 
 and no account with us.
 
 > **Status:** version 1 is finished and works on Cloudflare. Version 2 is in progress: the web app
-> is smaller now, and the PC has a page of its own. Next is a container for AWS, Azure and GCP. See the [roadmap](docs/ROADMAP.md).
+> is smaller now, and the PC has a page of its own. A second way to deploy, [a container for your own
+> machine or VM](docs/CONTAINER.md), is built but not tried on a cloud yet. See the [roadmap](docs/ROADMAP.md).
 
 ![The dashboard: the PC is online, with today's numbers and the requests per day](docs/images/dashboard.png)
 
@@ -255,7 +256,7 @@ version and another one deploys it. How to
 | One Worker serves the web app and all APIs | One address: strict cookies, no cross-site rules, one deployment |
 | The NodeHub writes the answer's bytes, the Worker only passes them on | The free plan allows 10 ms of CPU time per request |
 | Password plus authenticator app, API keys stored only as hashes | The CPU limit allows only a light password hash, so a password alone is never enough |
-| Business logic knows nothing of Cloudflare | It can move: a [container for other clouds](docs/DECISIONS.md) is planned |
+| Business logic knows nothing of Cloudflare | It can move: the same app also runs [in a container](docs/CONTAINER.md) |
 
 [All decisions](docs/DECISIONS.md) are written down with their reasons. About 1,400 automatic tests run for every
 change, with Cloudflare's own runtime, a real database and the official OpenAI SDK.
@@ -268,11 +269,12 @@ deployed site, 50 questions one after the other were all answered, typically wit
 | Folder | What is in it |
 |---|---|
 | `apps/worker` | The Worker, the NodeHub and the database |
-| `apps/server` | The same for a container on other clouds (in progress) |
+| `apps/server` | The same for a container on your own machine or VM |
 | `apps/web` | The web app (React) |
 | `apps/connector` | The service on the PC |
 | `packages/protocol` | The messages between cloud and PC, checked on both sides |
 | `infra/node` | Docker setup for the PC |
+| `infra/server` | Docker setup for the container, with HTTPS |
 | `docs` | Design, API, security and the [roadmap](docs/ROADMAP.md). [Where to start](docs/README.md) |
 
 ## Contributing, security, licence

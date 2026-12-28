@@ -461,7 +461,8 @@ pnpm --filter @llm-hub/worker exec wrangler d1 execute DB --remote --command "AL
 ## 9. The container path (in progress, phase 13)
 
 Tried (below). Built so far: the separate shared part (13.2, §6) and in `apps/server` the database (13.3), the hub (13.4), the server
-(13.5) and its commands (13.6). Still missing: the image and the proxy, so nobody can deploy it yet. ADR-017: the same app in one Node container on a small VM (AWS, Azure, GCP) or any machine with
+(13.5), its commands (13.6), the image and the proxy (13.8). [CONTAINER.md](CONTAINER.md) says how to use it. Nobody has tried it on a
+cloud yet (14.4), and its security audit is still to come (13.9). ADR-017: the same app in one Node container on a small VM (AWS, Azure, GCP) or any machine with
 Docker. It replaces version 1's plan with Lambda, Postgres and API Gateway.
 
 | Piece | Cloudflare (today) | Container |
@@ -471,7 +472,7 @@ Docker. It replaces version 1's plan with Lambda, Postgres and API Gateway.
 | Hub | `NodeHub` Durable Object: hibernating WebSocket, storage, alarm | One hub in the process: WebSocket server, storage in SQLite, timers (built, below) |
 | Database | D1 | SQLite file, same tables and migrations (built: [DATA_MODEL](DATA_MODEL.md#the-sqlite-file-of-the-container)) |
 | Web app files | Workers Static Assets | From memory, with the same headers (built) |
-| HTTPS and visitor's address | Cloudflare (`cf-connecting-ip`) | Own reverse proxy (13.8); its headers are read (built, [SECURITY §8](SECURITY.md#8-http-security-headers)) |
+| HTTPS and visitor's address | Cloudflare (`cf-connecting-ip`) | Caddy; the server reads its headers (built, below and [SECURITY §8](SECURITY.md#8-http-security-headers)) |
 | Daily cleanup | Cron trigger | Timer (built) |
 | Work after the response | `waitUntil` | Background work that shutdown waits for (built) |
 | Copies | Many Workers, one hub | Exactly one |
@@ -507,6 +508,23 @@ and its storage survives a restart.
 - **Tried** in a read-only Linux container with the connector and Ollama: about 40 MB of memory, and after a restart the
   connector is back in about a second.
 
+### Image and proxy (13.8)
+
+`infra/server/docker-compose.yml` starts two containers. Only Caddy has ports to the outside (80 and 443); the app is in a
+network of its own without a way to the internet.
+
+- **The image** (`apps/server/Dockerfile`) is Node with `dist/`, about 370 MB (90 MB compressed), for x86 and ARM. The program is the same for both, so it is
+  always built on the builder's own processor. Everything is built inside: the machine needs Docker only.
+- **Volumes** with fixed names: `llm-hub-data` (database), `llm-hub-backups`, `llm-hub-certificates`. Everything else is read-only.
+- **Caddy** gets the certificate and renews it. It passes everything on to the app and compresses only the web app's files.
+  Plain `http://` is redirected for pages. For `/api`, `/v1` and `/node` it goes to the app, which refuses it (SECURITY §8).
+- **Leaving:** Caddy closes its connection to the app at once when a client leaves, also while the model is silent.
+  That holds only without `flush_interval -1`.
+- **Shared connections:** Caddy sends many visitors' requests on the same connection to the app. When the app refuses a large body,
+  it must throw the rest away and keep that connection. At first it did not, and the next visitor got a 502 (`server.ts`).
+- **While the app is away,** Caddy answers 502. A streamed answer that is running breaks off.
+- **HTTP/2, not HTTP/3,** whose port (443/UDP) is not open.
+
 ### Commands (13.6)
 
 The same program with a word after it, and with the same settings:
@@ -518,7 +536,7 @@ The same program with a word after it, and with the same settings:
 | `restore <file>` | Puts a backup in the place of the database, also one from Cloudflare | stopped |
 
 What is in a backup, and how to move from Cloudflare: [DATA_MODEL](DATA_MODEL.md#backups-of-the-container).
-In a container they run with `docker exec`, for `admin-create` with `-it`. Tried in a read-only one.
+In the container they run with `docker compose exec`, `restore` with `run` while it is stopped ([CONTAINER.md](CONTAINER.md)).
 
 ### The hub on Node (13.4)
 
@@ -545,11 +563,13 @@ configurations.
 |---|---|---|
 | `apps/worker/test/`: routes, services, hub | inside workerd, with D1 | in Node, with an SQLite file (`vitest.shared.config.ts`) |
 | `apps/worker/contract/`: a running llm-hub from outside. OpenAI SDK, stopping, load, attacks, the connector's own program | the real Worker (`on-cloudflare.ts`) | the built program, a process behind a small proxy (`vitest.contract.config.ts`) |
+| `apps/server/test/image/`: an installation as in CONTAINER.md, with its own names and ports | — | the image, Caddy, volumes. Needs Docker, so not in `pnpm test`: `pnpm --filter @llm-hub/server test:image` |
 | Only one path | D1 backups, migrations, Cloudflare's settings | database file, visitors behind the proxy, commands, stopping, a crash |
 
 A setup file says how llm-hub starts (`startWith` in `contract/harness.ts`). A test there takes `hub.origin` and `hub.from(ip)`
 instead of an address or header of one platform. What the container's program and the connector write is searched for secrets and private text.
-In CI, the job `quality` has the Cloudflare path and all other checks, `container` the tests of the container path.
+In CI, the job `quality` has the Cloudflare path and all other checks, `container` the tests of the container path and of its image.
+Once, by hand, all contract tests also ran through the real Caddy (13.8).
 
 ### What the spike showed (13.1, 2026-12-28)
 

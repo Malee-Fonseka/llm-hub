@@ -1,0 +1,86 @@
+# llm-hub on one machine: the app, and Caddy in front of it for HTTPS (docs/CONTAINER.md).
+#   cp infra/server/.env.example infra/server/.env   # then fill it in
+#   docker compose -f infra/server/docker-compose.yml up -d --build
+# Images are pinned by digest: a tag can be moved to other content (SECURITY §12).
+name: llm-hub
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+services:
+  app:
+    build:
+      context: ../..
+      dockerfile: apps/server/Dockerfile
+    image: llm-hub-server:local
+    restart: unless-stopped
+    environment:
+      PUBLIC_URL: https://${DOMAIN:?is missing in infra/server/.env}
+      NODE_TOKEN: ${NODE_TOKEN:?is missing in infra/server/.env}
+      TOTP_ENC_KEY: ${TOTP_ENC_KEY:?is missing in infra/server/.env}
+      API_KEY_PEPPER: ${API_KEY_PEPPER:?is missing in infra/server/.env}
+    volumes:
+      - data:/data
+      - backups:/backups
+    # Never publish its port: who reaches it can invent a visitor's address and get around the lockout (SECURITY §8).
+    networks: [inside]
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - 'fetch("http://127.0.0.1:8080/health").then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))'
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    logging: *logging
+
+  caddy:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?is missing in infra/server/.env}
+    ports:
+      # IPv4 only: Docker would give all visitors with IPv6 one address, and they would share a lockout.
+      - 0.0.0.0:80:80
+      - 0.0.0.0:443:443
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+    networks: [inside, outside]
+    depends_on:
+      app:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /config
+    cap_drop: [ALL]
+    # Its program does not start without this one. It is for the ports 80 and 443.
+    cap_add: [NET_BIND_SERVICE]
+    security_opt:
+      - no-new-privileges:true
+    logging: *logging
+
+networks:
+  # The app has no way to the internet, and needs none.
+  inside:
+    internal: true
+  outside:
+
+# Fixed names: they stay when the project or its folder gets another name.
+volumes:
+  data:
+    name: llm-hub-data
+  backups:
+    name: llm-hub-backups
+  certificates:
+    name: llm-hub-certificates

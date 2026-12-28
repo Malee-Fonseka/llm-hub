@@ -42,6 +42,7 @@ GCP next to Cloudflare. An installation is deployed from its owner's private cop
 | `docs/CONNECTOR_PROTOCOL.md` | Today: WebSocket protocol between `NodeHub` and the connector. |
 | `docs/SECURITY.md` | Today: auth, sessions, API keys, secrets, headers, logging policy. |
 | `docs/LOCAL_NODE.md` | Today: PC setup with Docker, GPU, Ollama, connector. |
+| `docs/CONTAINER.md` | Today: the container path, from an empty machine to updates. |
 | `docs/ideas/` | Background of version 2. Not tasks. |
 | `docs/archive/` | Finished versions. **Not rules.** Open it only to look up an old number ("task 3.6", "BACKLOG D6"). |
 
@@ -75,7 +76,7 @@ default in BACKLOG §2, and for an ADR marked "Proposed": use it, and name it in
 
 ## Stack (settled — see ADRs)
 
-What the container path adds (Node server, SQLite file, Caddy) is in BACKLOG phase 13. The Node server with the SQLite file (ADR-024) and the hub is built, and so are its commands; image and Caddy are not.
+What the container path adds (Node server, SQLite file, Caddy) is built and described in ARCHITECTURE §9 and `docs/CONTAINER.md`; no cloud has been tried yet.
 
 | Area | Choice |
 |---|---|
@@ -115,17 +116,18 @@ llm-hub/
 │  │  ├─ test/                 # Runs inside the Workers runtime
 │  │  ├─ contract/             # Tests in Node: a running llm-hub from outside (both paths), database backup
 │  │  └─ wrangler.jsonc
-│  ├─ server/                 # The container path (in progress): only what differs from Cloudflare; the rest comes from worker/
+│  ├─ server/                 # The container path: only what differs from Cloudflare; the rest comes from worker/
 │  │  ├─ src/                 # main.ts, server.ts (start and stop), settings, visitor, web app files, daily cleanup
 │  │  ├─ src/commands/        # admin-create, backup, restore: run with the same program
 │  │  ├─ src/db/              # SQLite file: adapter for Drizzle, migrations, opening
 │  │  ├─ src/hub/             # The hub on Node: connections, storage, WebSocket upgrade
-│  │  └─ test/                # shared/ lets the Worker's tests run on Node and SQLite (vitest.shared.config.ts), contract/ starts the program for contract/ of the Worker
+│  │  └─ test/                # shared/ lets the Worker's tests run on Node and SQLite (vitest.shared.config.ts), contract/ starts the program for contract/ of the Worker, image/ tests the image with Caddy
 │  ├─ web/                    # React SPA; build output is the Worker's assets directory
 │  └─ connector/              # Node service on the PC; page/ is the local dashboard it serves
 ├─ packages/
 │  └─ protocol/
 ├─ infra/node/                # docker-compose.yml + .env.example for Ollama + connector
+├─ infra/server/              # docker-compose.yml, Caddyfile + .env.example for the container path
 ├─ scripts/                   # todo.mjs (admin-create.ts, db-backup.ts, check-live.ts, load-test.ts live in apps/worker/scripts/)
 └─ .github/                   # workflows/ (ci.yml, deploy.yml, update.yml), SECURITY.md: how to report a problem
 ```
@@ -139,6 +141,7 @@ llm-hub/
 | `pnpm --filter @llm-hub/connector check:download` | Download check with the real Ollama, about 270 MB (LOCAL_NODE §7) |
 | `pnpm build` | Build protocol, web (into worker assets), worker, connector, server |
 | `pnpm --filter @llm-hub/server start` | Start the built container server on this machine; settings in ARCHITECTURE §9 or `apps/server/.env`. With `admin-create`, `backup` or `restore <file>` after it: its commands |
+| `pnpm --filter @llm-hub/server test:image` | Build the image and test it with Caddy, under its own names and ports; needs Docker (ARCHITECTURE §9) |
 | `pnpm typecheck` / `pnpm lint` / `pnpm test` | Quality gates (all must pass) |
 | `pnpm db:generate` | drizzle-kit: generate SQL migration from `schema.ts` |
 | `pnpm db:migrate:local` / `pnpm db:migrate:remote` | Apply migrations to local / deployed D1 |

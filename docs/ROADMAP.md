@@ -107,7 +107,7 @@ Goal: the same app without Cloudflare, in one container.
 - [x] **13.5 The server:** start, settings, web app files, visitor's address behind a proxy, daily cleanup, shutdown.
 - [x] **13.6 Admin and backup commands** for the container.
 - [x] **13.7 The same tests on both paths,** in CI.
-- [ ] **13.8 Image and Compose file** with automatic HTTPS, tested on a PC. The first real deployment is part of 14.4.
+- [x] **13.8 Image and Compose file** with automatic HTTPS, tested on a PC. The first real deployment is part of 14.4.
 - [ ] **13.9 Security audit of the container path.**
 
 **Acceptance:** the OpenAI SDK, the web app and the connector work against the container exactly as against

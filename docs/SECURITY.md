@@ -359,6 +359,14 @@ check, whatever name the proxy uses inside. With `https` there must be **exactly
   lockout. So the server listens on `127.0.0.1` unless `HOST` says something else.
 - With a second proxy in front, such as a cloud's load balancer, all visitors have that one's address and share one lockout.
 
+**The proxy** (task 13.8, `infra/server/`) is Caddy:
+- It drops what a visitor claims in `X-Forwarded-*` and writes the address itself. So its settings have no `trusted_proxies`.
+- The app publishes no port and is in an internal network with Caddy only.
+- **IPv4 only.** Docker gives all visitors who come over IPv6 the address of its own gateway: they would share one lockout, and one
+  attacker could keep the owner out. So the ports are bound to `0.0.0.0`, and the domain must have no `AAAA` record.
+- Plain `http://` is redirected for pages. On `/api`, `/v1` and `/node` the app refuses it with `https_required`, as above.
+- Its settings cannot be changed while it runs (`admin off`).
+
 With `PUBLIC_URL=http://localhost…` neither header counts, and only requests to a local host name are accepted.
 
 ## 9. Untrusted model output
@@ -444,6 +452,11 @@ largest context gives about half of that.
 - The connector implements only the frame types in CONNECTOR_PROTOCOL.md. It never executes shell
   commands from frames; model names are validated against `^[a-zA-Z0-9._:/-]{1,128}$` before use.
 
+**The machine of the container path** (task 13.8, CONTAINER.md): both containers are read-only, without special rights
+(`cap_drop: [ALL]`, `no-new-privileges`) and pinned by digest. The app is not root and can write only to its two volumes. Caddy
+runs as root, as its image is made, with a single right: to open ports below 1024. Whoever can use Docker on that machine can read
+everything: database, secrets and the certificate's key. Updates of Linux and Docker are the owner's job.
+
 ## 13. Dependencies and CI
 
 - Lockfile committed; `pnpm audit --prod` in CI (non-blocking warnings, blocking on high/critical).
@@ -492,6 +505,7 @@ end of version 1 (task 7.1): all green; the rows about lockout, copied cookies, 
 | [x] | The commands for the PC are the ones that §1.3 was written for | `protocol/test/frames.test.ts` |
 | [x] | The PC downloads only from known places, and takes a limited number of tasks | `connector/test/sources.test.ts`, `ops-queue.test.ts`, `runner.test.ts`, `metrics.test.ts`, `unload.test.ts` |
 | [x] | Images are pinned by digest, containers have no special rights | `connector/test/docker.test.ts` |
+| [x] | Container: only Caddy can be reached, it believes no invented address, and answers stop when the client leaves; the app is not root and has no special rights | `server/test/docker.test.ts`, `server/test/image/image.test.ts` (job `container` of `ci.yml`) |
 | [x] | The history on the PC holds no private text, and trouble with its file never stops an answer | `connector/test/history.test.ts` |
 | [x] | The local server answers only this PC and its own page, only reads, and shows no private text | `connector/test/local.test.ts` |
 | [x] | Every port of the containers is open to this PC only | `connector/test/docker.test.ts`, the step "Check node compose file" of `ci.yml` |

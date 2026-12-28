@@ -513,6 +513,18 @@ Background: idea [03](ideas/03-deploy-on-major-clouds.md). ADR-017.
   - Never `flush_interval -1`: with it, Caddy goes on when the client has left. Event streams are passed on at once anyway.
   - Publish the ports on IPv4 only: with a normal Docker network, all IPv6 visitors would have one address and share a lockout.
 - **Docs:** ARCH §8 and §9, a first guide.
+- **As built (2026-12-28):** [CONTAINER.md](CONTAINER.md), ARCH §9 "Image and proxy", SECURITY §8 and §12.
+  - What the documentation says about invented addresses, leaving clients and event streams is true (Caddy 2.11).
+  - All contract tests ran once through the real Caddy. One found a fault: after a refused large upload, the app cut a connection that Caddy
+    also uses for others, and the next visitor got a 502. Fixed in `server.ts`, with a test. The only difference left: when
+    the app is killed, clients get a 502 instead of a broken connection.
+  - The image test passed with the x86 and the ARM image, the second one emulated. An image is about 370 MB on the disk, 90 MB
+    compressed. Building the web app works with 1 GB of memory and fails with 512 MB.
+  - The Dockerfile installs of the Worker only what its code uses, and turns off pnpm's check before `pnpm run`. That check would
+    install the rest, about 100 MB of Cloudflare's tools.
+  - For 13.9: Caddy runs as root inside its container, with one right. Nothing limits how many connections one visitor opens.
+  - For 14.3: ready images make building on the machine unnecessary.
+  - For 14.4: a certificate from Let's Encrypt has never been fetched, because that needs a real domain name.
 
 ### 13.9 Security audit of the container path
 - **Approach:** as 10.2, for what is new: proxy and forged headers, HTTPS and HSTS, secrets on the VM, rights on the

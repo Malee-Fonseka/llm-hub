@@ -149,6 +149,38 @@ describe("a client", () => {
   });
 });
 
+describe("a connection that the proxy uses for many visitors", () => {
+  it("still serves the next one after a body that was too large", async () => {
+    const { port } = await start();
+    const socket = connectTcp(port, "127.0.0.1");
+    undo.push(() => {
+      socket.destroy();
+    });
+    const lines = (...more: string[]) =>
+      [
+        "POST /api/auth/login HTTP/1.1",
+        "Host: hub.example.com",
+        `Origin: ${ORIGIN}`,
+        "Content-Type: application/json",
+        ...Object.entries(PROXY).map(([name, value]) => `${name}: ${value}`),
+        ...more,
+        "\r\n",
+      ].join("\r\n");
+    const size = 2_000_000; // unannounced, so the server has to read to notice it
+    socket.write(lines("Transfer-Encoding: chunked"));
+    socket.write(`${size.toString(16)}\r\n${"x".repeat(size)}\r\n0\r\n\r\n`);
+    socket.write(`${lines("Content-Length: 2")}{}`);
+    let text = "";
+    socket.on("data", (data: Buffer) => (text += data.toString()));
+    await vi.waitFor(
+      () => {
+        expect(text.match(/HTTP\/1\.1 \d+/g)).toEqual(["HTTP/1.1 400", "HTTP/1.1 400"]);
+      },
+      { timeout: 3000 },
+    );
+  });
+});
+
 describe("one server per database", () => {
   it("is all that can run, until it ends", async () => {
     const { file, stop } = await start();

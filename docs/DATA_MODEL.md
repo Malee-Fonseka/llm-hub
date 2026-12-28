@@ -392,7 +392,7 @@ quotas do not depend on the request log (task 4.4, `services/retention.ts`).
 
 ## The SQLite file of the container
 
-Built (tasks 13.3 and 13.5, ADR-024, `apps/server/src/db/`), but not deployable yet (ARCH §9). Tables, migrations,
+Built (tasks 13.3 and 13.5, ADR-024, `apps/server/src/db/`), in the volume `llm-hub-data` (CONTAINER.md). Tables, migrations,
 repositories and retention are the ones above. One table comes in addition, made by the hub and not by a migration:
 `hub_state` (`key` TEXT PK, `value` TEXT, JSON) has the keys of [the Durable Object storage](#durable-object-storage-nodehub), and
 `alarm`, the time of the next alarm (task 13.4). What differs from D1:
@@ -461,7 +461,7 @@ statement changed nothing. Steps 3–6 were not tried.
 
 ### Backups of the container
 
-Built (task 13.6), for the path that is not deployable yet (ARCH §9 "Commands"). Not the SQL text from above: for a database of
+Built (task 13.6); the commands for it are in [CONTAINER.md](CONTAINER.md#4-back-up). Not the SQL text from above: for a database of
 270 MB, building that text needed 2 GB of memory. SQLite copies its file with about 50 MB, in less than 2 s.
 
 **`backup`** saves `llm-hub-<date>-<time>.db` in `BACKUP_FOLDER`, while the server goes on.
@@ -490,6 +490,6 @@ One way only (D28). Tried with a local Cloudflare database, not yet with a deplo
 2. Pause the node in the web app: what is written after the backup does not move.
 3. `pnpm db:backup --remote` on the PC, and copy the file to the new machine.
 4. Give the container **the same `TOTP_ENC_KEY` and `API_KEY_PEPPER`**. `NODE_TOKEN` may be new, then the PC needs it too.
-5. `restore <file>`, then start the server and log in.
+5. [Restore the file](CONTAINER.md#5-restore-a-backup-or-move-from-cloudflare), then start the server and log in.
 6. On the PC, set `HUB_URL` to the new address. Applications need the new address, too; their API keys stay.
 7. Delete the Cloudflare installation when everything works.
