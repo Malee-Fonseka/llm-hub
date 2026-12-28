@@ -107,6 +107,6 @@ jobs:
       - name: Test the container path
         run: pnpm --filter @llm-hub/server test
 
-      # Builds the image and starts it with Caddy, as in docs/CONTAINER.md. Publishes nothing.
+      # Builds the image and starts it with Caddy, as in docs/guides/deploy-container.md. Publishes nothing.
       - name: Test the image and the proxy
         run: pnpm --filter @llm-hub/server test:image

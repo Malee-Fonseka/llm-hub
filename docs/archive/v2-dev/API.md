@@ -1,7 +1,10 @@
+> **ARCHIVED: version 2 as documented until 2026-12-28,** before the documentation was rewritten. A frozen copy, kept for
+> history. **Do not follow it and do not update it.** What counts now: [docs/README.md](../../README.md).
+
 # HTTP API
 
 > **Describes what is built today.** Planned changes are in [ROADMAP.md](ROADMAP.md) and come before this
-> document; each task updates it. [What counts when](README.md).
+> document; each task updates it. [What counts when](INDEX.md).
 
 Base URL: `https://llm-hub.<account>.workers.dev` (local: `http://localhost:8787`).
 

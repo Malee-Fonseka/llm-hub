@@ -1,4 +1,4 @@
-# The proxy in front of the app (docs/CONTAINER.md, SECURITY §8). It gets and renews the certificate by itself.
+# The proxy in front of the app (docs/guides/deploy-container.md, SECURITY §8). It gets and renews the certificate by itself.
 {
 	# Nobody changes the settings while it runs. A new Caddyfile needs `docker compose restart caddy`.
 	admin off

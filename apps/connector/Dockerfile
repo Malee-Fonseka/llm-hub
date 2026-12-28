@@ -1,4 +1,4 @@
-# Connector image (LOCAL_NODE.md §2). Build context: the repository root, e.g.
+# Connector image (docs/guides/connect-pc.md). Build context: the repository root, e.g.
 #   docker compose -f infra/node/docker-compose.yml build
 # Ignore rules: apps/connector/Dockerfile.dockerignore (an allowlist; no secrets reach the build).
 
@@ -24,7 +24,7 @@ RUN pnpm --filter @llm-hub/connector build
 
 # --- runtime: Node, the bundle and the files of the local page only (no pnpm, no node_modules, no sources) ---
 FROM node:26-slim@sha256:733cc443cf6497f7bbaa3e522c0367f36a806b53713eae68cbc28bfbc5e8849b
-# The history of the PC (LOCAL_NODE §2). A new volume takes over the owner of this folder.
+# The history of the PC (DATA_MODEL "History on the PC"). A new volume takes over the owner of this folder.
 RUN mkdir /data && chown node:node /data
 ENV NODE_ENV=production HISTORY_FILE=/data/history.db
 WORKDIR /app

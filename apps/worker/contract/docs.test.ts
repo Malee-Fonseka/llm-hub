@@ -74,9 +74,7 @@ it("every pnpm command in the guides exists", () => {
   const own = new Set(["install", "exec", "audit"]); // pnpm's own
   const guides = files.filter((file) =>
     // Plans, ideas and the archive may name commands that do not exist yet, or no longer.
-    /^(README|CONTRIBUTING|CLAUDE)\.md$|^docs\/(?!ROADMAP|BACKLOG|DECISIONS)[A-Z_]+\.md$/.test(
-      file,
-    ),
+    /^((docs\/)?README|CONTRIBUTING|CLAUDE)\.md$|^docs\/(tutorial|guides|reference)\//.test(file),
   );
   expect(guides.length).toBeGreaterThan(8);
 

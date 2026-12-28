@@ -16,7 +16,7 @@ import { recordRefusal, usageMonth, type Refusal } from "./usage.js";
 
 // What a `/v1` request may use, and the hub request made from it (ARCHITECTURE §2).
 
-/** How long the engine keeps a model loaded after a request (LOCAL_NODE §2). */
+/** How long the engine keeps a model loaded after a request (docs/reference/configuration.md §4). */
 export const KEEP_ALIVE = "5m";
 
 export interface PublicModel {

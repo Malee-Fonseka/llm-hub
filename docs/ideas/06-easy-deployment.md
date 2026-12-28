@@ -40,7 +40,7 @@ Feasible. There are three parts:
 
 ## Open questions
 
-Answers and defaults: [BACKLOG §2](../BACKLOG.md#2-decisions).
+Answers and defaults: [BACKLOG §2](../archive/v2-dev/BACKLOG.md#2-decisions).
 
 - Where are the images published? GitHub's registry fits best if the repository is public there.
 - Which systems for the PC: Windows and Linux only, or macOS too? Docker on a Mac cannot use its graphics

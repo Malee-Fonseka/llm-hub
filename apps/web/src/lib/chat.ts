@@ -61,7 +61,7 @@ export function modelOptions(models: readonly Model[], aliases: readonly Alias[]
   ];
 }
 
-/** The alias that LOCAL_NODE and API.md use for the owner's everyday model. */
+/** The alias that the documentation uses for the owner's everyday model. */
 const USUAL_MODEL = "chat-default";
 export const usualModel = (options: readonly ModelOption[]): ModelOption | undefined =>
   options.find((o) => o.value === USUAL_MODEL) ?? options[0];

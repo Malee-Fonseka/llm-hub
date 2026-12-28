@@ -1,5 +1,5 @@
 // Checks the model download with the real Ollama: cancels it, continues it, finishes it, and deletes
-// the model again. The unit tests use a fake Ollama. How and when to run it: LOCAL_NODE.md §7.
+// the model again. The unit tests use a fake Ollama. How and when to run it: docs/guides/connect-pc.md §7.
 //   pnpm --filter @llm-hub/connector check:download
 
 import { randomUUID } from "node:crypto";

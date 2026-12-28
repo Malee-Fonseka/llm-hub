@@ -13,7 +13,7 @@ import { sqlDatabase } from "../../src/db/sqlite-d1.js";
 import { frame, HELLO, MIGRATIONS, MODEL, newKey } from "../site.js";
 import { HOST, installation } from "./installation.js";
 
-// An installation as docs/CONTAINER.md describes it: the image, Caddy with HTTPS, and the volumes.
+// An installation as docs/guides/deploy-container.md describes it: the image, Caddy with HTTPS, and the volumes.
 
 const PASSWORD = "a-long-right-password-1";
 const site = installation();

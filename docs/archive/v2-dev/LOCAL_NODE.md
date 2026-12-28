@@ -1,9 +1,12 @@
+> **ARCHIVED: version 2 as documented until 2026-12-28,** before the documentation was rewritten. A frozen copy, kept for
+> history. **Do not follow it and do not update it.** What counts now: [docs/README.md](../../README.md).
+
 # The PC (node)
 
 > **Describes what is built today.** Planned changes are in [ROADMAP.md](ROADMAP.md) and come before this
-> document; each task updates it. [What counts when](README.md).
+> document; each task updates it. [What counts when](INDEX.md).
 
-How to connect a PC, step by step: the [README](../README.md#3-connect-the-pc). Here are the details.
+How to connect a PC, step by step: the [README](PROJECT_README.md#3-connect-the-pc). Here are the details.
 
 **Tested with** a laptop: Windows 11 with WSL2 and Docker Desktop, 16 GB RAM, an NVIDIA card with 4 GB of graphics memory
 (VRAM). It is an example, not a requirement: other NVIDIA cards should work, and more memory allows bigger models. The
@@ -203,7 +206,7 @@ Few rounds each: three with answers of 200 tokens, two with long questions (abou
 ## 7. Local development (everything on one computer)
 
 1. `pnpm dev`: the Worker on `http://localhost:8787` with a local database, and the web app on `http://localhost:5173`.
-   It needs `apps/worker/.dev.vars` and a user, as in the [README](../README.md#1-try-it-on-your-computer). Without the
+   It needs `apps/worker/.dev.vars` and a user, as in the [README](PROJECT_README.md#1-try-it-on-your-computer). Without the
    secrets, the Worker answers 500.
 2. Start Ollama with its local port, or install Ollama without Docker:
    `docker compose -f infra/node/docker-compose.yml --profile debug up -d ollama ollama-debug-port`

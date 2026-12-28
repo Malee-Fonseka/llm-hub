@@ -51,7 +51,7 @@ opening, on `127.0.0.1` only.
 
 ## Open questions
 
-Answers and defaults: [BACKLOG §2](../BACKLOG.md#2-decisions).
+Answers and defaults: [BACKLOG §2](../archive/v2-dev/BACKLOG.md#2-decisions).
 
 - Does the page need a login, or is "only from this PC" enough?
 - Should it reuse the web app's components, or stay one small file?

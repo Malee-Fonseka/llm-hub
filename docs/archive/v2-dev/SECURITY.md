@@ -1,9 +1,12 @@
+> **ARCHIVED: version 2 as documented until 2026-12-28,** before the documentation was rewritten. A frozen copy, kept for
+> history. **Do not follow it and do not update it.** What counts now: [docs/README.md](../../README.md).
+
 # Security
 
 > **Describes what is built today.** Planned changes are in [ROADMAP.md](ROADMAP.md) and come before this
-> document; each task updates it. [What counts when](README.md).
+> document; each task updates it. [What counts when](INDEX.md).
 
-**This is the design, not the place to report a problem:** see [how to report one](../.github/SECURITY.md).
+**This is the design, not the place to report a problem:** see [how to report one](../../../.github/SECURITY.md).
 
 One user per installation, but it is on the public internet and controls a GPU on the owner's PC. Treat it as
 a real target.

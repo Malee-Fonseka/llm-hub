@@ -18,9 +18,9 @@ everything else. When there is a fix, it is published together with a descriptio
 ## Which version gets fixes
 
 Only the newest state of the `main` branch of the public repository. An installation does not update itself:
-[how to update](../README.md#keep-it-up-to-date).
+[how to update](../docs/guides/operate.md#update).
 
 ## How llm-hub protects itself
 
-[docs/SECURITY.md](../docs/SECURITY.md) describes the design: what is protected against whom, and what is not. Things that
+[docs/reference/security.md](../docs/reference/security.md) describes the design: what is protected against whom, and what is not. Things that
 it names as known and accepted do not need a report, unless you found a way to do more with them.

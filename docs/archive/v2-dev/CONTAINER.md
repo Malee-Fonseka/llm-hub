@@ -1,3 +1,6 @@
+> **ARCHIVED: version 2 as documented until 2026-12-28,** before the documentation was rewritten. A frozen copy, kept for
+> history. **Do not follow it and do not update it.** What counts now: [docs/README.md](../../README.md).
+
 # llm-hub on your own machine or VM
 
 This is the second way to run llm-hub, instead of Cloudflare: one Linux machine with Docker, and two containers. One is the
@@ -84,7 +87,7 @@ docker compose -f infra/server/docker-compose.yml up -d --wait
 
 ## 3. Connect the PC
 
-As in the [README](../README.md#3-connect-the-pc), with `HUB_URL=wss://<your domain>/node/connect` and the same `NODE_TOKEN`.
+As in the [README](PROJECT_README.md#3-connect-the-pc), with `HUB_URL=wss://<your domain>/node/connect` and the same `NODE_TOKEN`.
 
 ## 4. Back up
 

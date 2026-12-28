@@ -1,4 +1,4 @@
-# llm-hub on one machine: the app, and Caddy in front of it for HTTPS (docs/CONTAINER.md).
+# llm-hub on one machine: the app, and Caddy in front of it for HTTPS (docs/guides/deploy-container.md).
 #   cp infra/server/.env.example infra/server/.env   # then fill it in
 #   docker compose -f infra/server/docker-compose.yml up -d --build
 # Images are pinned by digest: a tag can be moved to other content (SECURITY §12).

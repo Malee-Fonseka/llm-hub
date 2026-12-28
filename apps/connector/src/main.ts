@@ -7,7 +7,7 @@ import { createLogger } from "./log.js";
 const loaded = loadConfig(process.env);
 if (!loaded.ok) {
   process.stderr.write(
-    `Invalid connector configuration (see docs/LOCAL_NODE.md §2):\n${loaded.problems
+    `Invalid connector configuration (see docs/reference/configuration.md §3):\n${loaded.problems
       .map((problem) => `  - ${problem}\n`)
       .join("")}`,
   );

@@ -100,7 +100,7 @@ Update API.md, DATA_MODEL.md, the README and its screenshots along the way.
 
 ## Open questions
 
-Answers and defaults: [BACKLOG §2](../BACKLOG.md#2-decisions).
+Answers and defaults: [BACKLOG §2](../archive/v2-dev/BACKLOG.md#2-decisions).
 
 - Keep aliases as suggested, or remove them after all?
 - May archiving go away completely?

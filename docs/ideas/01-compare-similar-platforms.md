@@ -47,7 +47,7 @@ small app.
 
 ## Open questions
 
-Answers and defaults: [BACKLOG §2](../BACKLOG.md#2-decisions).
+Answers and defaults: [BACKLOG §2](../archive/v2-dev/BACKLOG.md#2-decisions).
 
 - Is the comparison only for the owner, or a public page in the documentation?
 - Which candidates should be installed, and not only read about?

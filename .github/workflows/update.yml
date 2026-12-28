@@ -87,7 +87,7 @@ jobs:
               echo "- The database changes: make a backup first (\`pnpm db:backup --remote\`)."
             fi
             if grep -qE '^(apps/connector|packages/protocol|infra/node)/' <<< "$changed"; then
-              echo "- The PC side changed: build the connector again after the deployment (LOCAL_NODE §2)."
+              echo "- The PC side changed: build the connector again after the deployment (docs/guides/operate.md)."
             fi
             echo "- Read what is new. Deploying runs this code with your Cloudflare token."
           } >> "$GITHUB_STEP_SUMMARY"

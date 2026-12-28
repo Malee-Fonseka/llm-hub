@@ -1,4 +1,7 @@
-# Architecture Decision Records
+# Decisions
+
+**For** contributors. **Answers:** what was decided, when, and why. This is a living document: new decisions are added at
+the end. For a readable summary, see [design](design.md).
 
 Format: **Context → Decision → Consequences.** To change a decision, add a new ADR that supersedes it. In an
 older ADR only the status line may change, not the text. (One exception: ADR-023, item 4.)
@@ -30,10 +33,14 @@ single-user app on Cloudflare. ADR-016 and later are for version 2, a product th
 | 018 Public product, private deployment | Amended by 023 | Which repository becomes the public one is in 023 |
 | 019 Applications can be deleted | Accepted; one part proposed | |
 | 020 Small cloud app, local dashboard | Accepted | |
-| 021 Versions of the documentation | Accepted | |
+| 021 Versions of the documentation | Amended by 025 | A finished version is archived; numbers are never used twice |
 | 022 Licence and name | Accepted | |
 | 023 A new public repository, updates by a button | Accepted | |
 | 024 Node's own SQLite in the container | Accepted | |
+| 025 Documentation by the reader's need | Accepted | |
+
+**Names in older ADRs.** They cite documents by their earlier names, such as ARCH, SECURITY or BACKLOG.
+[docs/README.md](../README.md#names-in-code-comments-and-older-decisions) says where each one is now.
 
 **Proposed** means: suggested by Claude and not yet confirmed by the maintainer. Work with it as if it were
 accepted, and mention it in the plan of the task it concerns.
@@ -175,7 +182,7 @@ rejects new work and unloads models so the owner can use the GPU.
 
 ## ADR-015 — Stream bridge spike findings (Spike A, task 0.5)
 **Status.** Accepted. The design change in "Decision" item 2 was accepted on 2026-12-16
-([BACKLOG](archive/v1/BACKLOG.md) D12).
+([BACKLOG](../archive/v1/BACKLOG.md) D12).
 
 **Context.** ARCH §2 streams tokens connector → NodeHub (WebSocket) → Worker (NDJSON body of the DO
 `fetch`) → client (SSE), and relies on cancellation travelling back the same way. Spike A built a
@@ -320,7 +327,7 @@ deleted must still get its log row.
 `127.0.0.1` only, and a small history of its own. Between tasks 9.3 and 12.3 those charts exist nowhere.
 
 ## ADR-021 — Versions of the documentation
-**Status.** Accepted 2026-12-23.
+**Status.** Accepted 2026-12-23. Amended by ADR-025.
 
 **Context.** Version 1's documents forbid things that version 2 needs. A person or an agent that reads them as rules
 gets stuck.
@@ -328,7 +335,7 @@ gets stuck.
 1. `docs/*.md` is always the current version. A finished version is copied to `docs/archive/<version>/`, marked as
    archived, and never changed again.
 2. Task and decision numbers are never used twice. Version 2 starts with phase 9, D14 and ADR-016.
-3. What wins when documents disagree is written in [docs/README.md](README.md).
+3. What wins when documents disagree is written in [docs/README.md](../README.md).
 
 **Consequences.** Old references in code comments stay valid. Documents that describe the code say what is true
 today; plans live only in ROADMAP and BACKLOG.
@@ -376,3 +383,22 @@ libSQL driver, which has the `batch()` that the repositories use, with the new p
 
 **Consequences.** No new package and no native code to build for each processor. A query holds up the whole process while it
 runs, which is fine for one user and measured in DATA_MODEL. Methods of D1 that Drizzle does not call are missing on purpose.
+
+## ADR-025 — Documentation by the reader's need
+**Status.** Accepted 2026-12-28. Amends ADR-021.
+
+**Context.** Development pauses in the middle of version 2. The documents had grown with each task: they mixed what exists with
+how it came about, a reader could not easily see what is finished, and the README was a full manual.
+**Decision.**
+1. The documentation is sorted by what a reader wants, after the Diátaxis model: `tutorial/` to learn, `guides/` to get
+   something done, `reference/` to look something up, `explanation/` to understand. The README is only the entry.
+2. Every document says for whom it is, which question it answers, and its status: **built**, **partial** or **planned**.
+   Reference documents describe only what is built.
+3. There is one roadmap, which tells the whole project in order, from phase 0 on. The separate backlog is dropped: what it said
+   about open tasks is in the roadmap.
+4. The documents of version 2 until this day are in `archive/v2-dev/`, although version 2 is not finished. These records stay
+   in use and are not archived.
+5. Section numbers of the reference documents stay as they were, because comments in the code cite them.
+
+**Consequences.** Numbers of tasks, decisions and ADRs still go on and are never used twice. When a task changes something, its
+reference document and the status tables of the README and the roadmap change with it.

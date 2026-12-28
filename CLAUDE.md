@@ -14,9 +14,12 @@ OpenAI-compatible API.
   the `NodeHub` and executes inference / model operations.
 
 **Version 1** (phases 0–7) was an app for one user on Cloudflare. It is finished.
-**Version 2** (phases 9–14, in progress) turns it into a **product that others deploy for themselves**: a smaller web
+**Version 2** (phases 9–14) turns it into a **product that others deploy for themselves**: a smaller web
 app, a public repository, a local dashboard on the PC, and a second way to deploy, one container for AWS, Azure and
 GCP next to Cloudflare. An installation is deployed from its owner's private copy, never from here (ADR-018, ADR-023).
+
+**Development is on hold since 2026-12-28.** Phases 9–12 are built, except 9.1. The container (13) lacks its security audit (13.9), and
+phase 14 has not started. Do not start a roadmap task before the maintainer says that work goes on.
 
 **Constraints:**
 - One user (admin) and one PC per installation.
@@ -32,51 +35,55 @@ GCP next to Cloudflare. An installation is deployed from its owner's private cop
 
 | Doc | Purpose |
 |---|---|
-| `docs/README.md` | Which version counts, and what wins when documents disagree. |
-| `docs/ROADMAP.md` | Version 2: phased task list with acceptance criteria. **Work from this.** |
-| `docs/BACKLOG.md` | Approach, open decisions with defaults, and maintainer actions for each task. Start each task plan here. |
-| `docs/DECISIONS.md` | Decisions (ADRs) and why. Read its status table first: some are superseded. |
-| `docs/ARCHITECTURE.md` | Today: components, request flows, failure modes, deployment. |
-| `docs/DATA_MODEL.md` | Today: D1 tables, indexes, retention, Durable Object storage. |
-| `docs/API.md` | Today: public `/v1`, admin `/api`, node endpoint, error formats. |
-| `docs/CONNECTOR_PROTOCOL.md` | Today: WebSocket protocol between `NodeHub` and the connector. |
-| `docs/SECURITY.md` | Today: auth, sessions, API keys, secrets, headers, logging policy. |
-| `docs/LOCAL_NODE.md` | Today: PC setup with Docker, GPU, Ollama, connector. |
-| `docs/CONTAINER.md` | Today: the container path, from an empty machine to updates. |
+| `docs/README.md` | Which document for what, what wins when documents disagree, rules for writing. |
+| `docs/ROADMAP.md` | What was built, what is left with approach and open decisions. **Work from this.** |
+| `docs/explanation/decisions.md` | Decisions (ADRs) and why. Read its status table first: some are superseded. |
+| `docs/reference/architecture.md` | Today: components, request flows, failure modes, deployment, the container path. |
+| `docs/reference/data-model.md` | Today: tables, indexes, retention, hub storage, backups. |
+| `docs/reference/api.md` | Today: public `/v1`, admin `/api`, node endpoint, local server, error formats. |
+| `docs/reference/connector-protocol.md` | Today: WebSocket protocol between hub and connector. |
+| `docs/reference/security.md` | Today: threat model, auth, sessions, API keys, secrets, headers, logging policy. |
+| `docs/reference/configuration.md` | Today: every setting and fixed limit. |
+| `docs/guides/`, `docs/tutorial/` | Today: steps for owners: deploy, connect the PC, operate, first try. |
+| `docs/explanation/design.md` | The design in short, and its limits. |
 | `docs/ideas/` | Background of version 2. Not tasks. |
-| `docs/archive/` | Finished versions. **Not rules.** Open it only to look up an old number ("task 3.6", "BACKLOG D6"). |
+| `docs/archive/` | Older documentation. **Not rules.** Open it only to look up how something was built ("task 3.6", "13.4", "BACKLOG D6"). |
+
+**Names.** This file and comments in the code say ARCHITECTURE §3, SECURITY §8, DATA_MODEL and so on. They mean the files in
+`docs/reference/`, with the same section numbers. The full table is in `docs/README.md`. Keep those numbers when you edit.
 
 ### When documents disagree
 
-The maintainer's words → the ADR with the highest number → ROADMAP and BACKLOG → the documents marked "Today" → ideas.
+The maintainer's words → the ADR with the highest number → ROADMAP → the documents marked "Today" → ideas.
 The archive never counts. Its files turn up in searches: check the path before you follow a hit.
 
 **Do not stop because a "Today" document or a code comment describes something else than the task wants.** The task
 changes it: do the task and update the document in the same change. The same goes for an open decision that has a
-default in BACKLOG §2, and for an ADR marked "Proposed": use it, and name it in the plan.
+default in the ROADMAP, and for an ADR marked "Proposed": use it, and name it in the plan.
 
 **Stop and ask** when:
-- a decision is marked "owner must choose", or no ADR, roadmap or backlog entry covers it;
+- a decision is marked "Open: the maintainer has to choose", or no ADR or roadmap entry covers it;
 - it costs money, publishes something, cannot be undone, or touches a real installation;
 - it would weaken a security rule, or break an accepted ADR that no newer one replaces.
 
 ## How to work
 
-1. Work **phase by phase, one task at a time**, in the order given in `docs/ROADMAP.md`.
+1. Work **phase by phase, one task at a time**, in the order given in `docs/ROADMAP.md` ("What is left").
 2. **Before writing code for a task, present an implementation plan and wait for approval.** The plan
    covers: files to add/change, approach and key design choices, schema or protocol changes, tests
    to write, and risks/open questions. (Explain the implementation before code.)
 3. After implementing: run `pnpm typecheck && pnpm lint && pnpm test`, tick the task in
-   `docs/ROADMAP.md`, and give a short summary of what changed and anything deferred.
-4. To change a settled decision, propose a new ADR in `docs/DECISIONS.md` first.
+   `docs/ROADMAP.md`, update the status tables there and in the README, and give a short summary of what changed and anything deferred.
+4. To change a settled decision, propose a new ADR in `docs/explanation/decisions.md` first.
 5. Keep docs current: when an endpoint, table, protocol message or command changes, update the doc
-   in the same change. Documents about today describe only what is built.
+   in the same change. Documents about today describe only what is built. How to write them, and what the status words
+   mean: `docs/README.md`. Do not run a formatter on `docs/`, `README.md` or this file.
 6. **Do not commit, push or tag.** Leave the changes in the working tree and suggest a commit message in
    Conventional Commits style (`feat(worker): …`, `fix(connector): …`). The maintainer reviews and commits.
 
 ## Stack (settled — see ADRs)
 
-What the container path adds (Node server, SQLite file, Caddy) is built and described in ARCHITECTURE §9 and `docs/CONTAINER.md`; no cloud has been tried yet.
+What the container path adds (Node server, SQLite file, Caddy) is built and described in ARCHITECTURE §9 and `docs/guides/deploy-container.md`; no cloud has been tried yet.
 
 | Area | Choice |
 |---|---|
@@ -98,7 +105,7 @@ What the container path adds (Node server, SQLite file, Caddy) is built and desc
 llm-hub/
 ├─ README.md, CONTRIBUTING.md, LICENSE
 ├─ CLAUDE.md
-├─ docs/                       # README.md says which document counts; archive/ holds finished versions
+├─ docs/                       # README.md says which document counts; tutorial/, guides/, reference/, explanation/, ideas/, archive/
 ├─ apps/
 │  ├─ worker/                 # Cloudflare Worker: /v1, /api, /node, /health + NodeHub DO + serves SPA
 │  │  ├─ src/
@@ -138,9 +145,9 @@ llm-hub/
 |---|---|
 | `pnpm dev` | Worker (`wrangler dev`, local D1 + DO) and Vite dev server together |
 | `pnpm dev:connector` | Connector against local `wrangler dev` and local Ollama (`tsx watch`, settings in `apps/connector/.env`) |
-| `pnpm --filter @llm-hub/connector check:download` | Download check with the real Ollama, about 270 MB (LOCAL_NODE §7) |
+| `pnpm --filter @llm-hub/connector check:download` | Download check with the real Ollama, about 270 MB (`docs/guides/connect-pc.md` §7) |
 | `pnpm build` | Build protocol, web (into worker assets), worker, connector, server |
-| `pnpm --filter @llm-hub/server start` | Start the built container server on this machine; settings in ARCHITECTURE §9 or `apps/server/.env`. With `admin-create`, `backup` or `restore <file>` after it: its commands |
+| `pnpm --filter @llm-hub/server start` | Start the built container server on this machine; settings in `docs/reference/configuration.md` §2, or in `apps/server/.env`. With `admin-create`, `backup` or `restore <file>` after it: its commands |
 | `pnpm --filter @llm-hub/server test:image` | Build the image and test it with Caddy, under its own names and ports; needs Docker (ARCHITECTURE §9) |
 | `pnpm typecheck` / `pnpm lint` / `pnpm test` | Quality gates (all must pass) |
 | `pnpm db:generate` | drizzle-kit: generate SQL migration from `schema.ts` |
@@ -148,7 +155,7 @@ llm-hub/
 | `pnpm admin:create --local` / `--remote` | Create the single admin user (prompts for username and password, or generates one; `--remote` asks for `yes`) |
 | `pnpm db:backup --remote` / `--local` | Save the database to `backups/`, checked and restorable (DATA_MODEL "Backups") |
 | `pnpm check:live <address>` | Look at the deployed site from outside: headers, closed API, https only (SECURITY §14) |
-| `pnpm load:test <address> [model] [--parallel <n>]` | 64 to 87 questions through the deployed `/v1`, to check the queue and measure the speed; asks for an API key (ARCHITECTURE §3) |
+| `pnpm load:test <address> [model] [--parallel <n>]` | 64 to 87 questions through the deployed `/v1`, to check the queue and measure the speed; asks for an API key (`docs/guides/operate.md`) |
 | `pnpm run deploy` | Build + `wrangler deploy`; the usual way is the Deploy workflow of a private copy (always with `run`: bare `pnpm deploy` is pnpm's own built-in command) |
 
 Commands whose roadmap task is not done yet are placeholders that print the task number and exit 1.

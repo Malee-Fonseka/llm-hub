@@ -1,4 +1,4 @@
-# The container path (ARCHITECTURE §9, docs/CONTAINER.md). Build context: the repository root, e.g.
+# The container path (ARCHITECTURE §9, docs/guides/deploy-container.md). Build context: the repository root, e.g.
 #   docker compose -f infra/server/docker-compose.yml build
 # Ignore rules: apps/server/Dockerfile.dockerignore (an allowlist; no secrets reach the build).
 

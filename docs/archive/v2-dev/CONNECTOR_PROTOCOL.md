@@ -1,7 +1,10 @@
+> **ARCHIVED: version 2 as documented until 2026-12-28,** before the documentation was rewritten. A frozen copy, kept for
+> history. **Do not follow it and do not update it.** What counts now: [docs/README.md](../../README.md).
+
 # Connector ⇄ NodeHub protocol (v1)
 
 > **Describes what is built today.** Planned changes are in [ROADMAP.md](ROADMAP.md) and come before this
-> document; each task updates it. [What counts when](README.md).
+> document; each task updates it. [What counts when](INDEX.md).
 
 All schemas live in `packages/protocol` as zod schemas; both sides **must** parse every incoming frame
 with them (`parseConnectorFrame` in the hub, `parseHubFrame` in the connector) and build every outgoing
@@ -48,7 +51,7 @@ answers (for example `404` before the route is deployed, or `5xx`) are retried w
 
 On `4000` (replaced by a newer connector) the connector stays running but does not reconnect, and
 logs a reminder every hour; restart it to reconnect. Exiting would make Docker restart it, and the
-two connectors would keep replacing each other ([BACKLOG](archive/v1/BACKLOG.md) D1).
+two connectors would keep replacing each other ([BACKLOG](../v1/BACKLOG.md) D1).
 
 If no `hello.ack` arrives within 15 s of opening, the connector closes the socket and reconnects.
 
@@ -157,7 +160,7 @@ sequenceDiagram
   The same mapping applies to an `{"error": "…"}` line in the middle of a stream. An unreachable
   engine is `ENGINE_ERROR` with `retryable: true`.
 - A line that is not JSON, has an unexpected shape, or is over 1 MiB fails the request with
-  `ENGINE_ERROR` ([BACKLOG](archive/v1/BACKLOG.md) D10); so does a stream that ends without the `done: true` line.
+  `ENGINE_ERROR` ([BACKLOG](../v1/BACKLOG.md) D10); so does a stream that ends without the `done: true` line.
 - `message.thinking` → `reasoning`, `message.content` → `content`; empty chunks are not sent.
   `think` is sent only when the hub sets it. Checked with `qwen3:1.7b` on Ollama 0.40.22: with
   `think` unset the model still thinks (reasoning arrives in `thinking`, never as `<think>` tags in

@@ -1,7 +1,10 @@
+> **ARCHIVED: version 2 as documented until 2026-12-28,** before the documentation was rewritten. A frozen copy, kept for
+> history. **Do not follow it and do not update it.** What counts now: [docs/README.md](../../README.md).
+
 # Architecture
 
 > **Describes what is built today.** Planned changes are in [ROADMAP.md](ROADMAP.md) and come before this
-> document; each task updates it. [What counts when](README.md).
+> document; each task updates it. [What counts when](INDEX.md).
 
 ## 1. System overview
 
@@ -93,7 +96,7 @@ sequenceDiagram
   H->>D: insert request_logs, upsert key_usage_monthly (one batch)
 ```
 
-**Two D1 round trips ([BACKLOG](archive/v1/BACKLOG.md) D6, settled in task 3.4).** The key is checked first, on its own, so a
+**Two D1 round trips ([BACKLOG](../v1/BACKLOG.md) D6, settled in task 3.4).** The key is checked first, on its own, so a
 caller without a valid key is refused before the Worker reads its body (up to 1 MB). The second
 batch loads what depends on the body. The extra round trip is small next to the time to first token.
 
@@ -382,7 +385,7 @@ Once a streaming response has started (HTTP 200 sent), errors are delivered as a
 For updating and deploying with a button, an installation has its own repository on GitHub, which is **private**: the logs
 of its workflows show the address of the site, and it holds the deployment token (ADR-018). GitHub's "Fork" button does
 not fit, because a fork of a public repository is public. Without a private copy, everything works from the PC, too:
-[README](../README.md#keep-it-up-to-date).
+[README](PROJECT_README.md#keep-it-up-to-date).
 
 **Set up once** (owner):
 1. On GitHub, create a new repository: **private and empty**, without a README or licence.
@@ -397,7 +400,7 @@ not fit, because a fork of a public repository is public. Without a private copy
    ```
 3. Cloudflare dashboard → Manage account → Account API tokens → Create token. Give it two permissions:
    role **Editor** on the Worker `llm-hub` only, and **D1 Edit** on this account. Let it expire after a year. The Worker
-   has to exist: do [step 2 of the README](../README.md#2-put-it-in-the-cloud) first.
+   has to exist: do [step 2 of the README](PROJECT_README.md#2-put-it-in-the-cloud) first.
 4. Private repository → Settings → Secrets and variables → Actions:
    - tab *Secrets*: `CLOUDFLARE_API_TOKEN` with that token;
    - tab *Variables*: `CLOUDFLARE_ACCOUNT_ID` (Cloudflare dashboard, or `wrangler whoami`) and `APP_URL`

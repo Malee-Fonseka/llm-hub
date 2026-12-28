@@ -1,3 +1,6 @@
+> **ARCHIVED: version 2 as documented until 2026-12-28,** before the documentation was rewritten. A frozen copy, kept for
+> history. **Do not follow it and do not update it.** What counts now: [docs/README.md](../../README.md).
+
 # Backlog — version 2
 
 The "how" for every task in [ROADMAP.md](ROADMAP.md), in the same order. Start each task's plan here. Nothing here
@@ -6,7 +9,7 @@ replaces the plan-and-approve step, and a plan may choose a better way: say so i
 Written on 2026-12-23 from reading the code; nothing was tried. File names can have changed by the time a task
 starts: check first.
 
-Version 1 (tasks 0.1–8.3, decisions D1–D13) is in the [archive](archive/v1/BACKLOG.md).
+Version 1 (tasks 0.1–8.3, decisions D1–D13) is in the [archive](../v1/BACKLOG.md).
 
 Short names: `ADR-nnn` = DECISIONS.md, `ARCH §n` = ARCHITECTURE.md, `PROTO §n` = CONNECTOR_PROTOCOL.md, `SEC §n` =
 SECURITY.md, `DM` = DATA_MODEL.md, `API` = API.md, `NODE §n` = LOCAL_NODE.md.
@@ -125,13 +128,13 @@ the ones marked **owner must choose** have to be answered, and only before the t
 
 ## Phase 9 — Compare and simplify
 
-Background: ideas [01](ideas/01-compare-similar-platforms.md) and [08](ideas/08-simplify-the-web-app.md).
+Background: ideas [01](../../ideas/01-compare-similar-platforms.md) and [08](../../ideas/08-simplify-the-web-app.md).
 
 ### 9.1 Comparison with similar platforms
 - **On hold until after 14.5.** Skip it; phase 9 is complete without it.
 - **Approach:** criteria: cost with any server it needs, setup steps, open ports, API compatibility, keys and limits,
   usage data, model management, chat, who can see prompts, licence, how alive the project is. Candidates: see
-  [idea 01](ideas/01-compare-similar-platforms.md); search again first. Use official documentation, with a link and a
+  [idea 01](../../ideas/01-compare-similar-platforms.md); search again first. Use official documentation, with a link and a
   date for each statement. Try the closest ones only after asking: they run on a PC that is used for other work.
 - **Result:** `docs/COMPARISON.md`: one table, who should use what, and what llm-hub lacks. Gaps become ideas, not
   tasks.
@@ -218,7 +221,7 @@ Background: ideas [01](ideas/01-compare-similar-platforms.md) and [08](ideas/08-
 
 ## Phase 10 — Audit and go public
 
-Background: ideas [02](ideas/02-public-repo-and-own-deployment.md) and [04](ideas/04-security-audit.md).
+Background: ideas [02](../../ideas/02-public-repo-and-own-deployment.md) and [04](../../ideas/04-security-audit.md).
 
 ### 10.1 Threat model for a product
 - **Approach:** rewrite SEC §1. New: a user who does not know the system, forgotten updates, readers of the code who
@@ -312,7 +315,7 @@ Background: ideas [02](ideas/02-public-repo-and-own-deployment.md) and [04](idea
 
 ## Phase 11 — Concurrency
 
-Background: idea [05](ideas/05-concurrency-and-parallelism.md).
+Background: idea [05](../../ideas/05-concurrency-and-parallelism.md).
 
 ### 11.1 Tests for things that happen together
 - **As built (2026-12-26):** the list of pairs is the table in ARCH §3; no schema or protocol change.
@@ -351,7 +354,7 @@ Background: idea [05](ideas/05-concurrency-and-parallelism.md).
 
 ## Phase 12 — Local dashboard
 
-Background: idea [07](ideas/07-local-live-dashboard.md), version A. ADR-020.
+Background: idea [07](../../ideas/07-local-live-dashboard.md), version A. ADR-020.
 
 ### 12.1 History on the PC
 - **As built (2026-12-27):** DATA_MODEL "History on the PC". `node:sqlite`, so no new dependency; two tables.
@@ -391,7 +394,7 @@ Background: idea [07](ideas/07-local-live-dashboard.md), version A. ADR-020.
 
 ## Phase 13 — Container
 
-Background: idea [03](ideas/03-deploy-on-major-clouds.md). ADR-017.
+Background: idea [03](../../ideas/03-deploy-on-major-clouds.md). ADR-017.
 
 ### 13.1 Spike: hub on Node
 - **Goal:** find out early whether this works. Throwaway code on a local branch or in the scratch folder.
@@ -536,7 +539,7 @@ Background: idea [03](ideas/03-deploy-on-major-clouds.md). ADR-017.
 
 ## Phase 14 — Easy deployment
 
-Background: idea [06](ideas/06-easy-deployment.md).
+Background: idea [06](../../ideas/06-easy-deployment.md).
 
 ### 14.1 Setup command for Cloudflare
 - **Approach:** `pnpm hub:setup` (not `pnpm setup`: that is pnpm's own command). Checks Node, pnpm and the Cloudflare login;
