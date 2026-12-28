@@ -399,6 +399,8 @@ Background: idea [03](ideas/03-deploy-on-major-clouds.md). ADR-017.
   the existing encoders; closing the client stops the GPU within a second; `ReadableStream` holds back when the client
   is slow; memory use at rest and with one long answer.
 - **Result:** what the interface between hub and platform needs, written into ARCH §9, and an ADR if the design changes.
+- **As found (2026-12-28):** it works, and the design stays: ARCH §9 has the interface, the measurements and three differences
+  to handle. No ADR. What it changes for 13.2 to 13.7 is written there, marked "13.1".
 
 ### 13.2 Separate the platform from the app
 - **Today only these know Cloudflare:** `hub/NodeHub.ts`, `hub/ops.ts` (a type), `adapters/hub.ts`, `adapters/hub-client.ts`,
@@ -411,12 +413,18 @@ Background: idea [03](ideas/03-deploy-on-major-clouds.md). ADR-017.
   `apps/worker`. Moving that code to a package of its own is cleaner and a much bigger change: decide in the plan.
 - **Rule:** no change in behaviour. All existing tests pass unchanged; CPU time of a stream on Cloudflare stays as it is
   (ADR-015).
+- **13.1:** the interface is the table in ARCH §9. `adapters/token.ts` calls `crypto.subtle.timingSafeEqual` directly and has to
+  use `lib/compare.ts`, which works in Node, too.
 
 ### 13.3 SQLite file as the database
-- **Approach:** Drizzle's libSQL driver with a local file: it has `batch()`, which the repositories use. New dependency
-  `@libsql/client`. Apply the same `.sql` files from `migrations/` at the start, in order, once.
-- **Differences to handle:** the type `Db`; `meta.changes` in `repositories/retention.ts`; foreign keys and WAL mode have to
-  be turned on; the type of errors when the disk is full.
+- **Approach (13.1):** Node's own `node:sqlite`, as in the connector, behind the few methods of D1 that Drizzle's D1 driver
+  calls (`prepare`, `bind`, `run`, `all`, `raw`, `batch` as a transaction): about 30 lines, no new dependency, and `Db`, `batch()` and
+  `meta.changes` stay as they are. All migrations ran, also over existing rows, and so did chats, keys, logs, reports and
+  the cleanup. The first idea, Drizzle's libSQL driver with the new dependency `@libsql/client`, is the way back if a
+  repository test fails.
+- Apply the same `.sql` files from `migrations/` at the start, in order, once, each in a transaction.
+- **Differences to handle:** foreign keys and WAL mode have to be turned on; the type of errors when the disk is full; every
+  query holds up the process while it runs, so measure the slowest report with many rows.
 - **Tests:** the repository tests on both databases.
 
 ### 13.4 The hub on Node
@@ -425,7 +433,12 @@ Background: idea [03](ideas/03-deploy-on-major-clouds.md). ADR-017.
 - **One after the other:** a Durable Object lets no other event in while it waits for its storage; Node does. Run everything
   that reads and then changes hub state through one queue, or keep that state in memory and write it behind. Tests of
   11.1 have to pass here.
-- **Also:** the size limit of a frame, slow clients, closing with 1001 at shutdown.
+- **13.1:** two ways worked in 20 of 20 trials: storage that answers at once (`node:sqlite` does) together with
+  `allowSynchronousEvents: false` of `ws`, or one queue for all socket events. Suggested: the first, because a slow handler
+  then holds up nobody. New test: `hello` and `node.inventory` in one packet.
+- **Slow clients (13.1):** cut off a client when too much of its answer is waiting, and limit the sum of all. Catch and log
+  the errors of every event handler.
+- **Also:** the size limit of a frame, closing with 1001 at shutdown.
 
 ### 13.5 The server
 - **Approach:** `@hono/node-server` (new dependency) with the same `createApp`. Settings from environment variables with zod;
@@ -437,6 +450,8 @@ Background: idea [03](ideas/03-deploy-on-major-clouds.md). ADR-017.
   and get around the lockout.
 - **Also:** web app files with the same headers as `_headers`; the daily cleanup; `/health`; a shutdown that ends streams
   properly; the refusal to start twice on the same file.
+- **13.1:** version 2 of `@hono/node-server` works with Hono 5 and passes on a client that leaves. At a plain stop, a running
+  answer broke off without an error event, so the shutdown has to send one first.
 
 ### 13.6 Admin and backup commands
 - **Approach:** `admin:create` and `db:backup` run `wrangler` today. Put the access to the database behind an interface and
@@ -447,6 +462,8 @@ Background: idea [03](ideas/03-deploy-on-major-clouds.md). ADR-017.
 ### 13.7 The same tests on both paths
 - **Approach:** the contract tests (OpenAI SDK, stopping, load, sockets) take the server as a parameter. Route tests against
   the Node app where they do not test Cloudflare itself.
+- **13.1:** the contract tests ran against Node by replacing only `createTestHarness` in `contract/harness.ts`. They set the
+  visitor's address in `cf-connecting-ip`: the harness has to say how each path gets it.
 - **Watch out:** time in CI. Run the two paths as separate jobs next to each other.
 
 ### 13.8 Image and Compose file
@@ -458,7 +475,7 @@ Background: idea [03](ideas/03-deploy-on-major-clouds.md). ADR-017.
 
 ### 13.9 Security audit of the container path
 - **Approach:** as 10.2, for what is new: proxy and forged headers, HTTPS and HSTS, secrets on the VM, rights on the
-  database file, open ports, updates of base images, the libSQL and Node server dependencies, use of memory by many
+  database file, open ports, updates of base images, the Node server dependency, use of memory by many
   slow connections. More iterations for the password hash: the limit of 15,000 comes from Cloudflare's CPU time
   (ADR-009), and each hash stores its own number.
 

@@ -440,7 +440,7 @@ pnpm --filter @llm-hub/worker exec wrangler d1 execute DB --remote --command "AL
 
 ## 9. The container path (planned, phase 13)
 
-Not built yet. ADR-017: the same app in one Node container on a small VM (AWS, Azure, GCP) or any machine with
+Not built yet, but tried (below). ADR-017: the same app in one Node container on a small VM (AWS, Azure, GCP) or any machine with
 Docker. It replaces version 1's plan with Lambda, Postgres and API Gateway.
 
 | Piece | Cloudflare (today) | Container (planned) |
@@ -456,3 +456,41 @@ Docker. It replaces version 1's plan with Lambda, Postgres and API Gateway.
 
 Two properties of a Durable Object have to be built by hand: no other event comes in while it waits for its storage,
 and its storage survives a restart. Details in [BACKLOG](BACKLOG.md) phase 13.
+
+### What the spike showed (13.1, 2026-12-28)
+
+The unchanged app, `NodeHub.ts` included, ran in Node behind small stand-ins for what Cloudflare provides (about 150
+lines, thrown away). The unchanged connector and a real Ollama worked with it, and so did all 77 contract tests that
+need a server. **The design stays as it is.**
+
+What the hub needs from its platform, and nothing else:
+
+| Need | Used for |
+|---|---|
+| Connector sockets: accept, list, send, close, a small state kept with each, time of the last ping | connection, presence |
+| Storage: get, put, delete, list by prefix | pause, inventory, model operations |
+| One alarm that survives a restart | `hello` timeout, cleanup of operations |
+| Background work | database writes after an answer |
+| The database and the node token | logs, chats, closing old connections |
+
+Outside the hub: the visitor's address, answering a WebSocket upgrade (Node cannot make a `Response` with status 101),
+and `crypto.subtle.timingSafeEqual`, which only Cloudflare has.
+
+| Measured in a Linux container | Result |
+|---|---|
+| Stop by the client → `inference.cancel` at the connector | 2 ms, slowest of 60: 5 ms; also before the first word and without streaming |
+| Stop by the client → graphics card free again | at most about 50 ms |
+| Memory at rest, with a connector | 90 MB |
+| One answer of 4,000 pieces; four at once | 106 MB; 108 MB |
+| One client that reads nothing, answer of 60,000 pieces | 126 MB |
+| Eight such clients | 352 MB |
+| Killed and started again | the connector is back in about 3 s; a pause is still set |
+
+Three differences that the container has to handle:
+
+1. **Order of events.** Two frames can arrive in one packet. `ws` then delivers the second while the hub still stores the
+   first: a `hello` followed at once by `node.inventory` was refused with 4400 in 20 of 20 trials. The contract tests do
+   not notice it.
+2. **Clients that do not read.** The hub does not look at whether a client keeps up. What it has not read stays in memory,
+   also after the answer has ended, and nothing limits the sum.
+3. **Errors in event handlers.** Cloudflare logs them; in Node an error that nobody catches ends the process.

@@ -100,7 +100,7 @@ pulled; no prompt or answer is on it or in its files; another website cannot rea
 
 Goal: the same app without Cloudflare, in one container.
 
-- [ ] **13.1 Spike:** a Node hub answers one real request through the unchanged connector, streaming and cancelling.
+- [x] **13.1 Spike:** a Node hub answers one real request through the unchanged connector, streaming and cancelling.
 - [ ] **13.2 Separate the platform from the app:** what differs sits behind interfaces. Cloudflare behaves as before.
 - [ ] **13.3 SQLite file as the database,** with the same tables, migrations and repositories.
 - [ ] **13.4 The hub on Node:** WebSocket, storage, timers, one event after the other.
