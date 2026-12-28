@@ -50,10 +50,12 @@ export async function adminInsert({ username, password }: AdminAnswers) {
 }
 
 /** What to tell about an admin that was created. */
-export function adminCreated({ username, password, generated }: AdminAnswers): string {
+export function adminCreated({ username, generated }: AdminAnswers): string {
   const lines = [`Admin "${username}" created. Log in and set up the second factor.`];
   if (generated) {
-    lines.push("Generated password (shown once, store it in your password manager):", password);
+    lines.push(
+      "A password was generated for this admin account. For security, it is not printed. Reset or rotate it through a secure channel before first use.",
+    );
   }
   return lines.join("\n");
 }
