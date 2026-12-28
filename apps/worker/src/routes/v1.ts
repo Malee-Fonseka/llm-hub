@@ -4,6 +4,7 @@ import { readText } from "../lib/read-text.js";
 import { invalidRequest, parseChatRequest } from "../openai/schema.js";
 import type { InferenceService } from "../services/inference.js";
 import type { AuthenticatedKey, HubClient } from "../services/ports.js";
+import type { Settings } from "../settings.js";
 import type { AppEnv } from "../types.js";
 import { streamFromHub } from "./stream.js";
 
@@ -33,8 +34,8 @@ function apiKey(c: Context<AppEnv>): AuthenticatedKey {
 }
 
 export interface V1Deps {
-  readonly inference: (env: Env) => InferenceService;
-  readonly hub: (env: Env) => HubClient;
+  readonly inference: (env: Settings) => InferenceService;
+  readonly hub: (env: Settings) => HubClient;
 }
 
 export function v1Routes(deps: V1Deps) {

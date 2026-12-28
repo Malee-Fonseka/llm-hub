@@ -49,6 +49,25 @@ export default tseslint.config(
     rules: { "no-console": "error" },
   },
   {
+    // Shared by both platforms (ADR-017); `tsconfig.shared.json` finds the rest.
+    files: ["apps/worker/src/**"],
+    ignores: ["apps/worker/src/hub/NodeHub.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "^cloudflare:",
+              message:
+                "Only the Durable Object may know Cloudflare. Pass what you need in (hub/platform.ts).",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // React: rules of hooks and exhaustive effect dependencies (task 0.4).
     files: ["apps/web/**/*.{ts,tsx}"],
     ...reactHooks.configs.flat["recommended-latest"],

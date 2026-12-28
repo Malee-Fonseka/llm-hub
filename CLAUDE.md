@@ -101,13 +101,14 @@ llm-hub/
 ├─ apps/
 │  ├─ worker/                 # Cloudflare Worker: /v1, /api, /node, /health + NodeHub DO + serves SPA
 │  │  ├─ src/
-│  │  │  ├─ index.ts          # Hono app; exports NodeHub class
+│  │  │  ├─ index.ts          # Cloudflare's entry; exports NodeHub class
+│  │  │  ├─ build-app.ts      # Hono app, the same on every platform; app.ts is Cloudflare's version
 │  │  │  ├─ routes/           # v1.ts, api/*.ts, node.ts, health.ts  (HTTP only: parse, call service, serialize)
 │  │  │  ├─ middleware/       # request-id, errors, security-headers, session-auth, apikey-auth, csrf
 │  │  │  ├─ services/         # business logic; depends on ports, not on Hono/Cloudflare
 │  │  │  ├─ repositories/     # Drizzle queries per aggregate
 │  │  │  ├─ adapters/         # hub client (DO stub), crypto, clock, id
-│  │  │  ├─ hub/              # NodeHub DO + queue, rate limiter, presence, op tracking
+│  │  │  ├─ hub/              # hub.ts (logic), platform.ts (what it needs), NodeHub.ts (DO around it), queue, presence, op tracking
 │  │  │  ├─ openai/           # /v1 request schemas, SSE encoder, normalized→OpenAI mapping
 │  │  │  └─ db/schema.ts
 │  │  ├─ migrations/
@@ -150,7 +151,9 @@ Commands whose roadmap task is not done yet are placeholders that print the task
   env/config, Ollama responses. Parse, don't cast.
 - **Layering in the Worker:** `routes → services → repositories/adapters`. Services never import Hono
   or `cloudflare:*` modules; they receive interfaces (ports). This keeps logic testable and makes a
-  container (phase 13) a matter of swapping adapters. New code outside the adapters must also run in plain Node.
+  container (phase 13) a matter of swapping adapters. New code must also run in plain Node, except in the few files
+  that are Cloudflare's own: `apps/worker/tsconfig.shared.json` lists them and checks the rest. Shared code never reads a
+  header of a certain platform; it uses `c.get("visit")`.
 - **Errors:** a typed `AppError { code, httpStatus, message, retryable }`, thrown by services, mapped once
   by error middleware: OpenAI error shape on `/v1`, `{ error: { code, message } }` on `/api`.
   No empty `catch`. No swallowing promise rejections.

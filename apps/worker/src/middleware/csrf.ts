@@ -23,7 +23,7 @@ export function csrf(): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     if (MUTATING.has(c.req.method) && isApiPath(c.req.path)) {
       const origin = c.req.header("origin");
-      if (origin !== new URL(c.req.url).origin) throw csrfRefused();
+      if (origin !== c.get("visit").origin) throw csrfRefused();
       if (!isJsonContentType(c.req.header("content-type"))) throw csrfRefused();
     }
     await next();

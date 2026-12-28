@@ -7,6 +7,7 @@ import type {
   OpsBody,
 } from "@llm-hub/protocol";
 import type { log } from "../log.js";
+import type { HubStorage } from "./platform.js";
 import { MAX_OPEN_OPS, OP_KEEP_MS, QUEUE_FULL_RETRY_AFTER_SEC } from "./config.js";
 
 type OpProgress = NonNullable<OpRecord["progress"]>;
@@ -19,7 +20,7 @@ interface StoredOp extends Omit<OpRecord, "progress"> {
 }
 
 export interface OpTrackerDeps {
-  readonly storage: Pick<DurableObjectStorage, "get" | "put" | "delete" | "list">;
+  readonly storage: Pick<HubStorage, "get" | "put" | "delete" | "list">;
   /** False when there is no connector to send to. */
   readonly send: (frame: HubFrameInput) => boolean;
   /** Undefined means offline. */

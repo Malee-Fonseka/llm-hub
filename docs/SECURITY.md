@@ -241,7 +241,7 @@ No CORS headers are ever sent on `/api/*`.
 
 As built (task 2.5, `middleware/csrf.ts`): checked on `POST/PUT/PATCH/DELETE` under `/api`, login
 included, right after the HTTPS check and before the session check, so a refused request costs no
-D1 work and is not counted as a login attempt. `Origin` must equal `new URL(request.url).origin`
+D1 work and is not counted as a login attempt. `Origin` must equal the site's own origin, which the platform tells (`Visit`, ARCH §6): on Cloudflare `new URL(request.url).origin`
 exactly (missing and `null` are refused); the media type before any `;` must be
 `application/json` (case-insensitive), also on requests without a body. Failure: 403 `forbidden`
 ("Cross-origin request refused"). Tests assert no `Access-Control-*` header on any `/api`
@@ -341,7 +341,9 @@ and a refusal makes the mistake visible on the first call. A request counts as p
 its URL scheme is `http:` **or** Cloudflare's `CF-Visitor` header says `"scheme":"http"` (either
 signal is enough; a header that does not parse is ignored). Local hosts (`localhost`, `127.0.0.1`,
 `[::1]`, and `host.docker.internal` for the connector in Docker) are exempt for `wrangler dev`;
-Cloudflare routes by host name, so a production request never carries one of them. Pages and `/health` carry no credentials and are left alone;
+Cloudflare routes by host name, so a production request never carries one of them. The Cloudflare adapter decides
+this (`adapters/cloudflare-visit.ts`), and also gives the visitor's address: the checks themselves read no header of Cloudflare,
+which on another platform the visitor could have written. Pages and `/health` carry no credentials and are left alone;
 browsers reach them over https (HSTS above, and `.dev` is HTTPS-only in browsers). The connector
 refuses a `ws://` `HUB_URL` unless the host is local (LOCAL_NODE §2).
 

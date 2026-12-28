@@ -5,6 +5,7 @@ import { z } from "zod";
 import { chatService, type CoreDeps } from "../../composition.js";
 import type { RateLimiter } from "../../lib/rate-limiter.js";
 import type { HubClient } from "../../services/ports.js";
+import type { Settings } from "../../settings.js";
 import type { AppEnv } from "../../types.js";
 import { streamFromHub } from "../stream.js";
 import { CHAT_BODY_MAX_CHARS, chatParams, messageText } from "./chat-fields.js";
@@ -33,7 +34,7 @@ const regenerateBody = z.strictObject(settings);
 const messageBody = z.strictObject({ ...settings, content: messageText });
 
 export function chatRoutes(
-  deps: CoreDeps & { hub: (env: Env) => HubClient; refusals: RateLimiter },
+  deps: CoreDeps & { hub: (env: Settings) => HubClient; refusals: RateLimiter },
 ) {
   const chats = (c: Context<AppEnv>) => chatService(c.env, deps, deps.hub(c.env), deps.refusals);
   const id = (c: Context<AppEnv>) => readParam(c, "id", uuid);

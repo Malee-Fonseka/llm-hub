@@ -413,8 +413,13 @@ Background: idea [03](ideas/03-deploy-on-major-clouds.md). ADR-017.
   `apps/worker`. Moving that code to a package of its own is cleaner and a much bigger change: decide in the plan.
 - **Rule:** no change in behaviour. All existing tests pass unchanged; CPU time of a stream on Cloudflare stays as it is
   (ADR-015).
-- **13.1:** the interface is the table in ARCH §9. `adapters/token.ts` calls `crypto.subtle.timingSafeEqual` directly and has to
-  use `lib/compare.ts`, which works in Node, too.
+- **As built (2026-12-28):** ARCH §6 has the list of Cloudflare's own files and what each shared part gets from its platform.
+  - The shared code stays in `apps/worker`. A package of its own would move about 80 files and the paths in nearly every test,
+    with no use for anybody. **`apps/server` starts with 13.3** and imports the shared code from there.
+  - No test was changed. New: `contract/plain-node.test.ts` (a small platform in memory: a start for 13.4) and `test/visit.test.ts`.
+  - For 13.4: `openConnector` has to return a `Response`, and Node cannot make one with status 101. The app has then checked the
+    token, and the server can upgrade the socket.
+  - For 13.5: `visit` gets only the `Request`. The address of the proxy's connection has to come in with it.
 
 ### 13.3 SQLite file as the database
 - **Approach (13.1):** Node's own `node:sqlite`, as in the connector, behind the few methods of D1 that Drizzle's D1 driver

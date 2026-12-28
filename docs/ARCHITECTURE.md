@@ -301,8 +301,9 @@ services/      auth, sessions, apps, keys, models, aliases, usage, chat, inferen
                retention (called by the cron, not by a route)
 repositories/  one module per table group; return plain objects, never Drizzle rows with extras
 adapters/      hubClient (wraps the DO stub, returns its response body untouched), crypto, clock, ids
-hub/           NodeHub class + queue.ts, presence.ts, ops.ts (D1 access for node audit
-               events, and the rows written when a request ends; through services/ and repositories/)
+hub/           hub.ts: the hub's logic, with queue.ts, presence.ts, ops.ts, inference.ts (it also writes node audit
+               events, and the rows when a request ends; through services/ and repositories/);
+               platform.ts: what it needs around it; NodeHub.ts: the Durable Object around it
 openai/        request schema, response/chunk builders, SSE encoder, error mapping (pure; the encoders run in the hub)
 ```
 
@@ -311,6 +312,18 @@ Ports used by services (interfaces in `services/ports.ts`):
 `timingSafeEqual`, password hash/verify, TOTP secret/verify/`otpauth` URL; adapter
 `adapters/crypto.ts` over the pure WebCrypto code in `src/lib/`, which `scripts/` share),
 and repository interfaces. Production implementations live in `adapters/` and `repositories/`.
+
+**What only Cloudflare has** is in a few files (ADR-017): `index.ts`, `app.ts`, `env.ts`, `scheduled.ts`, `hub/NodeHub.ts`, and
+`hub.ts`, `hub-client.ts` and `cloudflare-visit.ts` in `adapters/`. Everything else also runs in plain Node. `pnpm typecheck`
+compiles it without Cloudflare's types (`apps/worker/tsconfig.shared.json`), and `contract/plain-node.test.ts` starts it there.
+
+| The shared part | gets from its platform |
+|---|---|
+| `buildApp` (`build-app.ts`) | check of the settings, connection to the hub, answer to a connector's upgrade, and for each request the visitor's address, the site's own origin and whether it came over https (`Visit`) |
+| `Hub` (`hub/hub.ts`) | connector sockets, storage with one alarm, background work (`HubPlatform`); database and node token |
+| `cleanUp` (`cleanup.ts`) | somebody who calls it once a day |
+
+No shared code reads a header of a certain platform: on another one, the visitor could have written it.
 
 ## 7. Failure modes
 
@@ -440,7 +453,7 @@ pnpm --filter @llm-hub/worker exec wrangler d1 execute DB --remote --command "AL
 
 ## 9. The container path (planned, phase 13)
 
-Not built yet, but tried (below). ADR-017: the same app in one Node container on a small VM (AWS, Azure, GCP) or any machine with
+Tried (below); the shared part is separated since 13.2 (§6), the rest is not built yet. ADR-017: the same app in one Node container on a small VM (AWS, Azure, GCP) or any machine with
 Docker. It replaces version 1's plan with Lambda, Postgres and API Gateway.
 
 | Piece | Cloudflare (today) | Container (planned) |
@@ -463,7 +476,7 @@ The unchanged app, `NodeHub.ts` included, ran in Node behind small stand-ins for
 lines, thrown away). The unchanged connector and a real Ollama worked with it, and so did all 77 contract tests that
 need a server. **The design stays as it is.**
 
-What the hub needs from its platform, and nothing else:
+What the hub needs from its platform, and nothing else (since 13.2: `hub/platform.ts`):
 
 | Need | Used for |
 |---|---|
@@ -474,7 +487,7 @@ What the hub needs from its platform, and nothing else:
 | The database and the node token | logs, chats, closing old connections |
 
 Outside the hub: the visitor's address, answering a WebSocket upgrade (Node cannot make a `Response` with status 101),
-and `crypto.subtle.timingSafeEqual`, which only Cloudflare has.
+and `crypto.subtle.timingSafeEqual`, which only Cloudflare has (since 13.2 `lib/compare.ts` does without it).
 
 | Measured in a Linux container | Result |
 |---|---|
