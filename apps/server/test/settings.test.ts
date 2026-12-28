@@ -22,6 +22,7 @@ describe("settings", () => {
     expect(loadSettings({ ...good, HOST: "", UNKNOWN: "x" })).toEqual({
       ...good,
       DATABASE_FILE: "llm-hub.db",
+      BACKUP_FOLDER: "backups",
       HOST: "127.0.0.1",
       PORT: 8080,
     });

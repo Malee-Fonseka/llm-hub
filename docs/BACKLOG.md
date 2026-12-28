@@ -85,7 +85,7 @@ the ones marked **owner must choose** have to be answered, and only before the t
 | D25 | 11.3 | How are waiting places shared between keys? | One key may hold at most half of them |
 | D26 | 12.2 | Does the local page need a login? | No: only from this PC, read-only, no private text |
 | D27 | 12.4 | Is the local page on by default? | Yes, on `127.0.0.1` only, with a setting to turn it off |
-| D28 | 13.6 | Can data move from Cloudflare to a container? | One way, from the file of `pnpm db:backup`, if it works without much extra code |
+| D28 | 13.6 | Can data move from Cloudflare to a container? | One way, from the file of `pnpm db:backup`: built with 13.6 |
 | D29 | 13.8 | Which processors? | x86 and ARM: ARM machines are often cheaper |
 | D30 | 13.8, 14.4 | Which cloud first, and who pays for the trials? | **Owner must choose** before anything is created. Suggested: GCP, because one small VM can stay free |
 | D31 | 14.2 | macOS for the PC side? | Not supported: Docker on a Mac cannot use its graphics chip |
@@ -484,6 +484,13 @@ Background: idea [03](ideas/03-deploy-on-major-clouds.md). ADR-017.
   add one for the file. In the container: `docker compose exec … admin-create`, without a shell history of the password.
 - **Backup:** a consistent copy while the app runs, checked like today's. **Moving from Cloudflare (D28):** load the file of
   `pnpm db:backup --remote`; the secrets have to be the same.
+- **As built (2026-12-28):** ARCH §9 "Commands", DATA "Backups of the container".
+  - No interface between the two ways to a database: they share the questions and the statement. For the backup they share
+    nothing, because the SQL text needs too much memory on a small VM. SQLite's own copy does not.
+  - For 13.8: a volume for `BACKUP_FOLDER`, apart from the one of the database. `admin-create` and `backup` with
+    `docker compose exec`, `restore` with `docker compose run --rm` while the app is stopped. The guide has to say how a
+    backup gets to another machine.
+  - For 13.9: the old database that `restore` leaves has private content, and nothing deletes it.
 
 ### 13.7 The same tests on both paths
 - **Approach:** the contract tests (OpenAI SDK, stopping, load, sockets) take the server as a parameter. Route tests against

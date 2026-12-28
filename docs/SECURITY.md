@@ -125,6 +125,9 @@ arguments are not (shell history). The insert is `INSERT … SELECT … WHERE NO
 started with `node` directly, no shell. Afterwards the script reads the admin id back: its own id
 means created, another id means an admin already existed (nothing changed).
 
+In the container (task 13.6), `admin-create` asks the same questions with the same code and the same statement, but
+writes straight into the database file: no temporary file. Whoever may run commands there can read the database anyway.
+
 **Password hashing — PBKDF2-SHA256.**
 - Workers support PBKDF2 natively via WebCrypto but cap iterations at **100,000**, and the Free plan
   allows **10 ms CPU** per request. Argon2/bcrypt are not available natively.

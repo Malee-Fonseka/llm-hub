@@ -460,8 +460,8 @@ pnpm --filter @llm-hub/worker exec wrangler d1 execute DB --remote --command "AL
 
 ## 9. The container path (in progress, phase 13)
 
-Tried (below). Built so far: the separate shared part (13.2, §6) and in `apps/server` the database (13.3), the hub (13.4) and the server
-(13.5). Still missing: admin and backup commands, the image and the proxy, so nobody can deploy it yet. ADR-017: the same app in one Node container on a small VM (AWS, Azure, GCP) or any machine with
+Tried (below). Built so far: the separate shared part (13.2, §6) and in `apps/server` the database (13.3), the hub (13.4), the server
+(13.5) and its commands (13.6). Still missing: the image and the proxy, so nobody can deploy it yet. ADR-017: the same app in one Node container on a small VM (AWS, Azure, GCP) or any machine with
 Docker. It replaces version 1's plan with Lambda, Postgres and API Gateway.
 
 | Piece | Cloudflare (today) | Container |
@@ -489,12 +489,13 @@ and its storage survives a restart.
 | `PUBLIC_URL` | The site as visitors see it, like `https://llm-hub.example.com`. `http://` only for `localhost` |
 | `NODE_TOKEN`, `TOTP_ENC_KEY`, `API_KEY_PEPPER` | The three secrets, made as in SECURITY §7 |
 | `DATABASE_FILE` | Default `llm-hub.db` in the current folder; made when it does not exist |
+| `BACKUP_FOLDER` | For the command `backup`; default `backups` in the current folder |
 | `HOST`, `PORT` | Default `127.0.0.1` and `8080`. Nobody but the proxy may reach this port (SECURITY §8) |
 
 - **Wrong settings:** the program names them without their values and ends with code 1.
 - **One server per database.** Queue, limits and the PC's connection are in memory (ADR-017). A lock on a file next to the
   database (`…-lock`) keeps a second server out. It goes away with the process, also after a crash. A new server
-  waits 10 s for the old one to end, then gives up. Admin commands do not need the lock.
+  waits 10 s for the old one to end, then gives up. Of the commands, only `restore` needs the lock.
 - **Daily cleanup** at 03:00 UTC, and one minute after each start, for machines that are off at night.
 - **Stop** (`SIGTERM`, `SIGINT`), in this order: no new connections; the hub, which ends running answers with an error; clients have 3 s
   to read that; background work; the database. At most about 5 s, and Docker waits 10.
@@ -505,6 +506,19 @@ and its storage survives a restart.
   `Connection: close` the 413 can get lost.
 - **Tried** in a read-only Linux container with the connector and Ollama: about 40 MB of memory, and after a restart the
   connector is back in about a second.
+
+### Commands (13.6)
+
+The same program with a word after it, and with the same settings:
+
+| `node dist/main.cjs …` | | Server |
+|---|---|---|
+| `admin-create` | Creates the only admin, with the questions of `pnpm admin:create` (SECURITY §2) | running or not, but started once: it makes the database |
+| `backup` | Saves a checked copy of the database | running or not |
+| `restore <file>` | Puts a backup in the place of the database, also one from Cloudflare | stopped |
+
+What is in a backup, and how to move from Cloudflare: [DATA_MODEL](DATA_MODEL.md#backups-of-the-container).
+In a container they run with `docker exec`, for `admin-create` with `-it`. Tried in a read-only one.
 
 ### The hub on Node (13.4)
 

@@ -28,6 +28,8 @@ const schema = z.object({
   PUBLIC_URL: publicUrl,
   ...secrets,
   DATABASE_FILE: z.string().default("llm-hub.db"),
+  /** For the command `backup`. A copy on another machine is still needed. */
+  BACKUP_FOLDER: z.string().default("backups"),
   /** Whoever reaches this port without the proxy can claim any address (`visit.ts`). */
   HOST: z.union([z.ipv4(), z.ipv6()], { error: "must be an IP address" }).default("127.0.0.1"),
   PORT: z.coerce

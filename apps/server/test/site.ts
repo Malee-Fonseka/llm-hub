@@ -54,6 +54,7 @@ export const settings = {
   API_KEY_PEPPER: "ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8=",
   HOST: "127.0.0.1",
   PORT: 0,
+  BACKUP_FOLDER: join(root, "backups"),
 };
 
 export async function start(file = newFile(), publicUrl = ORIGIN) {

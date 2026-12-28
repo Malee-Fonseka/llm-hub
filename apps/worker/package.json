@@ -5,6 +5,7 @@
   "license": "MIT",
   "type": "module",
   "exports": {
+    "./scripts/*": "./scripts/*.ts",
     "./*": "./src/*.ts"
   },
   "scripts": {

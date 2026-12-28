@@ -2,8 +2,6 @@ import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildAdminInsertSql } from "@llm-hub/worker/lib/admin-bootstrap";
-import { hashPassword } from "@llm-hub/worker/lib/password";
 import { DatabaseSync } from "node:sqlite";
 import { beforeAll, expect, it } from "vitest";
 import { sqlDatabase } from "../src/db/sqlite-d1.js";
@@ -17,11 +15,12 @@ beforeAll(() => {
   execFileSync(process.execPath, [script, dist, WEB]);
 });
 
-function run(changes: Record<string, string>) {
+function run(changes: Record<string, string>, args: readonly string[] = [], answers = "") {
   const env = { ...settings, PORT: "0", DATABASE_FILE: newFile(), ...changes };
-  const child = spawn(process.execPath, [join(dist, "main.cjs")], {
+  const child = spawn(process.execPath, [join(dist, "main.cjs"), ...args], {
     env: { SystemRoot: process.env.SystemRoot, ...env },
   });
+  child.stdin.end(answers);
   let output = "";
   for (const stream of [child.stdout, child.stderr]) {
     stream.on("data", (data: Buffer) => (output += data.toString()));
@@ -69,10 +68,15 @@ it("serves the site, signs the owner in, answers and stops", async () => {
     sqlite.close();
   });
   const password = "a-long-right-password-1";
-  const passwordHash = await hashPassword(password);
-  sqlite.exec(
-    buildAdminInsertSql({ id: crypto.randomUUID(), username: "owner", passwordHash, now: 1 }),
-  );
+  const command = (name: string, answers = "") =>
+    run({ DATABASE_FILE: env.DATABASE_FILE }, [name], answers);
+  const create = command("admin-create", `owner\n${password}\n`);
+  expect(await create.ended).toBe(0);
+  expect(create.output()).toContain('Admin "owner" created');
+  expect(create.output()).not.toContain(password);
+  const saved = command("backup");
+  expect(await saved.ended).toBe(0);
+  expect(saved.output()).toMatch(/1 {2}admin_user\n[^]*Saved and checked: .+\.db/);
   const key = await newKey({ ...settings, DB: sqlDatabase(sqlite) });
 
   const signedIn = await fetch(`${base}/api/auth/login`, {
@@ -99,3 +103,11 @@ it("serves the site, signs the owner in, answers and stops", async () => {
   }
   expect(output()).not.toMatch(/-TEXT|right-password|test-node-token|Warning/);
 }, 30_000);
+
+it("explains its commands", async () => {
+  for (const args of [["bakcup"], ["restore"], ["backup", "now"]]) {
+    const { ended, output } = run({}, args);
+    expect(await ended).toBe(1);
+    expect(output()).toContain("restore <file>");
+  }
+});

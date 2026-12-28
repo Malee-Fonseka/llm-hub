@@ -458,3 +458,38 @@ Always into a new, empty database, so the old one stays until the new one works.
 Checked with version 1: a backup loaded into a temporary cloud database was read back
 identical, and so were a 200 KB message, emoji, a non-Latin script and SQL in a message. A file with a failing
 statement changed nothing. Steps 3–6 were not tried.
+
+### Backups of the container
+
+Built (task 13.6), for the path that is not deployable yet (ARCH §9 "Commands"). Not the SQL text from above: for a database of
+270 MB, building that text needed 2 GB of memory. SQLite copies its file with about 50 MB, in less than 2 s.
+
+**`backup`** saves `llm-hub-<date>-<time>.db` in `BACKUP_FOLDER`, while the server goes on.
+
+- It is the database as it was at one moment. The file appears when SQLite has checked it and all references, or not at all.
+- It is as private as the files above, and only the server's user can read it (`0600`). Nothing deletes old files.
+- **Not in the file:** rows of `sessions`, `hub_state`, and the three secrets. Keep those somewhere else.
+- **Copy the files to another machine.** A backup next to the database is lost with it. Nothing makes backups by itself yet.
+
+**`restore <file>`** takes such a file, or a `.sql` file of `pnpm db:backup`. The server has to be stopped.
+
+- The new database is made next to the old one, gets newer migrations, and must have exactly the tables of this version. When
+  something is wrong, or the command is killed while it does that, the old database is still in its place. Only then are the
+  two exchanged, by giving them other names.
+- The old database stays as `<database>.before-<date>-<time>`, with private content: delete it when everything works.
+  Until then there has to be room for both.
+- **Afterwards:** log in again. A pause is gone. A key that was revoked after the backup works again: revoke it.
+- A wrong `TOTP_ENC_KEY` is noticed, and the command warns. A wrong `API_KEY_PEPPER` cannot be noticed: no API key would work.
+- A `.sql` file is read into memory as a whole: 86 MB was loaded with 512 MB of memory, 260 MB needed 1 GB. A `.db` file does not.
+
+### Moving from Cloudflare to the container
+
+One way only (D28). Tried with a local Cloudflare database, not yet with a deployed one.
+
+1. Update the Cloudflare installation. The container must have the same version or a newer one.
+2. Pause the node in the web app: what is written after the backup does not move.
+3. `pnpm db:backup --remote` on the PC, and copy the file to the new machine.
+4. Give the container **the same `TOTP_ENC_KEY` and `API_KEY_PEPPER`**. `NODE_TOKEN` may be new, then the PC needs it too.
+5. `restore <file>`, then start the server and log in.
+6. On the PC, set `HUB_URL` to the new address. Applications need the new address, too; their API keys stay.
+7. Delete the Cloudflare installation when everything works.
