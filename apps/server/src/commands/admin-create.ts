@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { ADMIN_ID_QUERY } from "@llm-hub/worker/lib/admin-bootstrap";
-import { adminCreated, adminInsert, askForAdmin } from "@llm-hub/worker/scripts/admin-questions";
+import { adminInsert, askForAdmin, tellCreated } from "@llm-hub/worker/scripts/admin-questions";
 import { Input } from "@llm-hub/worker/scripts/input";
 import { CommandError, type CommandContext } from "./command.js";
 
@@ -19,12 +19,14 @@ export async function adminCreate({ databaseFile, say }: CommandContext): Promis
       say(exists);
       return;
     }
-    const answers = await askForAdmin(new Input()).catch((error: unknown) => {
+    const input = new Input();
+    const answers = await askForAdmin(input).catch((error: unknown) => {
       throw new CommandError(error instanceof Error ? error.message : String(error));
     });
     const { id, sql } = await adminInsert(answers);
     db.exec(sql);
-    say(db.prepare(ADMIN_ID_QUERY).get()?.id === id ? adminCreated(answers) : exists);
+    if (db.prepare(ADMIN_ID_QUERY).get()?.id === id) tellCreated(answers, input, say);
+    else say(exists);
   } finally {
     db.close();
   }

@@ -7,7 +7,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ADMIN_ID_QUERY, adminIdFrom } from "../src/lib/admin-bootstrap.js";
-import { adminCreated, adminInsert, askForAdmin } from "./admin-questions.js";
+import { adminInsert, askForAdmin, tellCreated } from "./admin-questions.js";
 import { Input } from "./input.js";
 import { runWrangler, wranglerOutput } from "./wrangler.js";
 
@@ -78,7 +78,7 @@ async function main(): Promise<void> {
     console.log("An admin already exists; nothing changed.");
     return;
   }
-  console.log(adminCreated(answers));
+  tellCreated(answers, input, console.log);
 }
 
 await main();

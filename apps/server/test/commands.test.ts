@@ -129,11 +129,33 @@ describe("admin-create", () => {
     });
   });
 
-  it("shows a password that it made itself", async () => {
-    const { file } = await start();
+  it("shows a password that it made itself, on the terminal only", async () => {
+    const { file, db } = await start();
     const made = context(file);
-    await answering("owner\n\n", () => adminCreate(made));
-    expect(made.said()).toMatch(/\n[A-Za-z0-9]{24}$/);
+    const terminal = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    let shown: string;
+    try {
+      await answering("owner\n\n", () => adminCreate(made));
+      shown = terminal.mock.calls.map(([text]) => String(text)).join("");
+    } finally {
+      terminal.mockRestore();
+    }
+    const password = /:\n([A-Za-z0-9]{24})\n$/.exec(shown)?.[1] ?? "";
+    // The owner has no other way to learn it, so it has to be the one that opens the door.
+    const stored = db.prepare("SELECT password_hash FROM admin_user").get()?.password_hash;
+    expect(await webCrypto.verifyPassword(password, String(stored))).toMatchObject({ ok: true });
+    expect(made.said()).toBe('Admin "owner" created. Log in and set up the second factor.');
+  });
+
+  it("never shows a password that was typed", async () => {
+    const { file } = await start();
+    const terminal = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    try {
+      await answering(`owner\n${PASSWORD}\n`, () => adminCreate(context(file)));
+      expect(terminal).not.toHaveBeenCalled();
+    } finally {
+      terminal.mockRestore();
+    }
   });
 
   it.each([

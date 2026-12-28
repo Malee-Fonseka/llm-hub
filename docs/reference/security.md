@@ -67,6 +67,7 @@ section is read again.
 
 - **Bootstrap:** one admin, created with a command, not on a page. There is no sign-up.
 - **Password:** at least 16 characters, or generated (24 characters, about 143 bits). Never taken from the command line's arguments.
+  A generated one is shown once, on the terminal and not in the normal output, which may be kept in a file.
 - **Hash:** PBKDF2-SHA256 with 15,000 iterations and a random salt. This is **below common recommendations**, because Cloudflare's free plan
   allows 10 ms of CPU per request (ADR-009). The second factor, the long password and the lockout make up for it. Each hash stores its
   number of iterations and is renewed at the next login when the number is raised.

@@ -49,13 +49,16 @@ export async function adminInsert({ username, password }: AdminAnswers) {
   return { id, sql: buildAdminInsertSql({ id, username, passwordHash, now: Date.now() }) };
 }
 
-/** What to tell about an admin that was created. */
-export function adminCreated({ username, generated }: AdminAnswers): string {
-  const lines = [`Admin "${username}" created. Log in and set up the second factor.`];
-  if (generated) {
-    lines.push(
-      "A password was generated for this admin account. For security, it is not printed. Reset or rotate it through a secure channel before first use.",
-    );
-  }
-  return lines.join("\n");
+/**
+ * Tells that the admin was created. A generated password has to be shown: nobody knows it otherwise, only its hash is
+ * stored, and there is no way to reset it. It goes to the terminal only, never through `say`.
+ */
+export function tellCreated(
+  { username, password, generated }: AdminAnswers,
+  input: Pick<Input, "show">,
+  say: (text: string) => void,
+): void {
+  say(`Admin "${username}" created. Log in and set up the second factor.`);
+  if (!generated) return;
+  input.show(`Generated password (shown once, store it in your password manager):\n${password}`);
 }
