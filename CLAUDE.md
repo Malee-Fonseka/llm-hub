@@ -113,14 +113,14 @@ llm-hub/
 │  │  │  └─ db/schema.ts
 │  │  ├─ migrations/
 │  │  ├─ test/                 # Runs inside the Workers runtime
-│  │  ├─ contract/             # Tests in Node: OpenAI SDK against the real Worker, database backup
+│  │  ├─ contract/             # Tests in Node: a running llm-hub from outside (both paths), database backup
 │  │  └─ wrangler.jsonc
 │  ├─ server/                 # The container path (in progress): only what differs from Cloudflare; the rest comes from worker/
 │  │  ├─ src/                 # main.ts, server.ts (start and stop), settings, visitor, web app files, daily cleanup
 │  │  ├─ src/commands/        # admin-create, backup, restore: run with the same program
 │  │  ├─ src/db/              # SQLite file: adapter for Drizzle, migrations, opening
 │  │  ├─ src/hub/             # The hub on Node: connections, storage, WebSocket upgrade
-│  │  └─ test/                # shared/ lets the Worker's tests run on Node and SQLite (vitest.shared.config.ts)
+│  │  └─ test/                # shared/ lets the Worker's tests run on Node and SQLite (vitest.shared.config.ts), contract/ starts the program for contract/ of the Worker
 │  ├─ web/                    # React SPA; build output is the Worker's assets directory
 │  └─ connector/              # Node service on the PC; page/ is the local dashboard it serves
 ├─ packages/

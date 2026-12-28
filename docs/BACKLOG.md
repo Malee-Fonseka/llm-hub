@@ -498,6 +498,11 @@ Background: idea [03](ideas/03-deploy-on-major-clouds.md). ADR-017.
 - **13.1:** the contract tests ran against Node by replacing only `createTestHarness` in `contract/harness.ts`. They set the
   visitor's address in `cf-connecting-ip`: the harness has to say how each path gets it.
 - **Watch out:** time in CI. Run the two paths as separate jobs next to each other.
+- **As built (2026-12-28):** ARCH §9 "Tests". All tests of a running llm-hub passed on the container without a change to the product.
+  - New: the connector's own program in these tests, on both paths, and a crash of the container's program.
+  - `contract/plain-node.test.ts` (13.2) is gone: each of its cases now runs against the real server.
+  - For 13.8: the proxy of these tests is a small one of their own. Caddy itself still has to be tried: streaming, leaving
+    clients, the connector's socket, and an address that the visitor claims.
 
 ### 13.8 Image and Compose file
 - **Approach:** like the connector's image: several stages, slim, not root, read-only, no capabilities. `infra/server/` with

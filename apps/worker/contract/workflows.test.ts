@@ -247,6 +247,12 @@ describe("what they may do", () => {
     expect(job("deploy.yml", "deploy")).not.toMatch(/^ +cache:/m);
   });
 
+  it("the two jobs of CI test every package together", () => {
+    const tests = (name: string) => /run: pnpm (.*)test$/m.exec(job("ci.yml", name))?.[1]?.trim();
+    expect(tests("quality")).toBe('--filter "!@llm-hub/server"');
+    expect(tests("container")).toBe("--filter @llm-hub/server");
+  });
+
   it("all actions are pinned to a commit", () => {
     for (const file of ["ci.yml", "deploy.yml", "update.yml"]) {
       for (const [, used = ""] of read(file).matchAll(/uses: (\S+)/g)) {

@@ -8,7 +8,7 @@
     "build": "node build.mjs",
     "start": "node --env-file-if-exists=.env dist/main.cjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run && vitest run --config vitest.shared.config.ts"
+    "test": "vitest run && vitest run --config vitest.shared.config.ts && vitest run --config vitest.contract.config.ts"
   },
   "dependencies": {
     "@hono/node-server": "^2.2.0",

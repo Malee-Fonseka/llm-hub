@@ -166,7 +166,7 @@ Defaults (configurable via Worker vars passed in requests, or constants in `hub/
 the end. `n` is the PC's `PARALLEL_REQUESTS`, 1 if left out. All come from one key, so of those at once `n` run, four wait
 and five get `key_queue_full`; another number is reported. It prints counts, times, tokens per second and error codes only.
 It needs a key with a limit of 100 requests per minute (the default is 20), and nobody else may use the PC meanwhile. The
-same load runs in CI against the local Worker (`contract/load.test.ts`).
+same load runs in CI against the local Worker and the container's program (`contract/load.test.ts`).
 
 **Do the limits fit?** Worked out from the speeds in LOCAL_NODE §5, for answers of 1,024 tokens (the default maximum) and all
 8 places taken, not tried with a full queue on a real card:
@@ -322,7 +322,7 @@ and repository interfaces. Production implementations live in `adapters/` and `r
 
 **What only Cloudflare has** is in a few files (ADR-017): `index.ts`, `app.ts`, `env.ts`, `scheduled.ts`, `hub/NodeHub.ts`, and
 `hub.ts`, `hub-client.ts` and `cloudflare-visit.ts` in `adapters/`. Everything else also runs in plain Node. `pnpm typecheck`
-compiles it without Cloudflare's types (`apps/worker/tsconfig.shared.json`), and `contract/plain-node.test.ts` starts it there.
+compiles it without Cloudflare's types (`apps/worker/tsconfig.shared.json`), and the tests run on Node, too (§9 "Tests").
 
 | The shared part | gets from its platform |
 |---|---|
@@ -535,6 +535,21 @@ database file ([DATA_MODEL](DATA_MODEL.md#the-sqlite-file-of-the-container)), `u
 - **Large frames:** above 1 MiB the hub closes with 4413, as on Cloudflare; above 2 MiB `ws` closes with 1009 before the frame is in memory.
 - **Stopping:** connections are closed with 1001, so running and waiting answers end with `node_disconnected`, and the hub waits
   until all is written. A connector that does not answer is cut off after 2 s.
+
+### Tests (13.7)
+
+Both paths have to pass the same tests. A new test file takes part on both by itself; the few that cannot are named in the
+configurations.
+
+| Tests | Cloudflare | Container (`apps/server`) |
+|---|---|---|
+| `apps/worker/test/`: routes, services, hub | inside workerd, with D1 | in Node, with an SQLite file (`vitest.shared.config.ts`) |
+| `apps/worker/contract/`: a running llm-hub from outside. OpenAI SDK, stopping, load, attacks, the connector's own program | the real Worker (`on-cloudflare.ts`) | the built program, a process behind a small proxy (`vitest.contract.config.ts`) |
+| Only one path | D1 backups, migrations, Cloudflare's settings | database file, visitors behind the proxy, commands, stopping, a crash |
+
+A setup file says how llm-hub starts (`startWith` in `contract/harness.ts`). A test there takes `hub.origin` and `hub.from(ip)`
+instead of an address or header of one platform. What the container's program and the connector write is searched for secrets and private text.
+In CI, the job `quality` has the Cloudflare path and all other checks, `container` the tests of the container path.
 
 ### What the spike showed (13.1, 2026-12-28)
 
