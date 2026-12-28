@@ -1,0 +1,19 @@
+{
+  "name": "@llm-hub/server",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run && vitest run --config vitest.shared.config.ts"
+  },
+  "dependencies": {
+    "@llm-hub/worker": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

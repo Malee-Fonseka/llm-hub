@@ -268,6 +268,7 @@ deployed site, 50 questions one after the other were all answered, typically wit
 | Folder | What is in it |
 |---|---|
 | `apps/worker` | The Worker, the NodeHub and the database |
+| `apps/server` | The same for a container on other clouds (in progress) |
 | `apps/web` | The web app (React) |
 | `apps/connector` | The service on the PC |
 | `packages/protocol` | The messages between cloud and PC, checked on both sides |

@@ -453,7 +453,7 @@ pnpm --filter @llm-hub/worker exec wrangler d1 execute DB --remote --command "AL
 
 ## 9. The container path (planned, phase 13)
 
-Tried (below); the shared part is separated since 13.2 (§6), the rest is not built yet. ADR-017: the same app in one Node container on a small VM (AWS, Azure, GCP) or any machine with
+Tried (below). Built so far: the separate shared part (13.2, §6) and the database (13.3, `apps/server`). ADR-017: the same app in one Node container on a small VM (AWS, Azure, GCP) or any machine with
 Docker. It replaces version 1's plan with Lambda, Postgres and API Gateway.
 
 | Piece | Cloudflare (today) | Container (planned) |
@@ -461,7 +461,7 @@ Docker. It replaces version 1's plan with Lambda, Postgres and API Gateway.
 | Web app, routes, services, repositories, encoders, protocol, connector | shared | shared, unchanged |
 | Start and settings | Worker entry, bindings, `wrangler` secrets | Node server, environment variables |
 | Hub | `NodeHub` Durable Object: hibernating WebSocket, storage, alarm | One hub in the process: WebSocket server, storage in SQLite, timers |
-| Database | D1 | SQLite file, same tables and migrations |
+| Database | D1 | SQLite file, same tables and migrations (built: [DATA_MODEL](DATA_MODEL.md#the-sqlite-file-of-the-container)) |
 | HTTPS and visitor's address | Cloudflare (`cf-connecting-ip`) | Own reverse proxy |
 | Daily cleanup | Cron trigger | Timer |
 | Work after the response | `waitUntil` | Background work that shutdown waits for |

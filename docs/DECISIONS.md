@@ -33,6 +33,7 @@ single-user app on Cloudflare. ADR-016 and later are for version 2, a product th
 | 021 Versions of the documentation | Accepted | |
 | 022 Licence and name | Accepted | |
 | 023 A new public repository, updates by a button | Accepted | |
+| 024 Node's own SQLite in the container | Accepted | |
 
 **Proposed** means: suggested by Claude and not yet confirmed by the maintainer. Work with it as if it were
 accepted, and mention it in the plan of the task it concerns.
@@ -360,3 +361,18 @@ way to get new versions into the private copy.
 **Consequences.** The public history does not show how version 1 was made; the archive does. Update and Deploy refuse to run
 in a public repository, because everybody could read their logs. An update with changed workflow files takes a few
 commands by hand.
+
+## ADR-024 — Node's own SQLite in the container
+**Status.** Accepted 2026-12-28 (task 13.3). Fills in ADR-017.
+
+**Context.** The container needs an SQLite file with the same tables and repositories as D1. The first idea was Drizzle's
+libSQL driver, which has the `batch()` that the repositories use, with the new package `@libsql/client`.
+**Decision.**
+1. `node:sqlite`, which is part of Node and which the connector uses already. A small adapter gives it the methods of D1
+   that Drizzle calls (`SqlDatabase` in `apps/worker/src/db/client.ts`), so there is one Drizzle driver on both paths.
+2. The same migration files, noted in the same table as `wrangler d1 migrations apply` does (`d1_migrations`). A version
+   that finds a migration it does not know refuses to start.
+3. Every write is on the disk before it counts (`synchronous = FULL`).
+
+**Consequences.** No new package and no native code to build for each processor. A query holds up the whole process while it
+runs, which is fine for one user and measured in DATA_MODEL. Methods of D1 that Drizzle does not call are missing on purpose.

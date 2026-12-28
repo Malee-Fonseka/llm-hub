@@ -431,6 +431,12 @@ Background: idea [03](ideas/03-deploy-on-major-clouds.md). ADR-017.
 - **Differences to handle:** foreign keys and WAL mode have to be turned on; the type of errors when the disk is full; every
   query holds up the process while it runs, so measure the slowest report with many rows.
 - **Tests:** the repository tests on both databases.
+- **As built (2026-12-28):** ADR-024 and DATA_MODEL "The SQLite file of the container". Speed, a real full disk, 6 programs at once
+  and a killed server were tried in a Linux container.
+  - `apps/server/vitest.shared.config.ts` runs the Worker's own test files a second time, in Node on SQLite, 446 tests. New files take
+    part by themselves. It lists the files that need the hub: **13.4 has to empty that list.**
+  - For 13.4: a write has happened when the call returns, before its promise is awaited. The hub's storage can use the same file.
+  - For 13.5: `openDatabase` needs the folder with the migrations, so the image has to contain it.
 
 ### 13.4 The hub on Node
 - **Approach:** `ws` as the server (the connector uses it already). Storage as a small table in the same file. Normal

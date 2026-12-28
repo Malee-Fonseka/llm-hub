@@ -3,7 +3,8 @@
 > **Describes what is built today.** Planned changes are in [ROADMAP.md](ROADMAP.md) and come before this
 > document; each task updates it. [What counts when](README.md).
 
-Database: **Cloudflare D1** (SQLite), accessed with Drizzle ORM (`apps/worker/src/db/schema.ts`).
+Database: **Cloudflare D1** (SQLite), accessed with Drizzle ORM (`apps/worker/src/db/schema.ts`). The container gets the same
+tables in [an SQLite file](#the-sqlite-file-of-the-container).
 Conventions:
 
 - Primary keys: `id TEXT` holding a UUIDv7, unless noted.
@@ -388,6 +389,26 @@ quotas do not depend on the request log (task 4.4, `services/retention.ts`).
    Tests apply the same files to a fresh D1 (`readD1Migrations` in `vitest.config.ts`,
    `applyD1Migrations` in `test/apply-migrations.ts`). Without the local migration, `wrangler dev`
    still runs, but audit writes fail and log `audit.write_failed`.
+
+## The SQLite file of the container
+
+Built (task 13.3, ADR-024, `apps/server/src/db/`), but nothing uses it yet: the server comes with 13.5. Tables, migrations,
+repositories and retention are the ones above. What differs from D1:
+
+| | In the file |
+|---|---|
+| Migrations | Applied when the file is opened, each one completely or not at all. Noted in `d1_migrations`, as wrangler does, so a backup from Cloudflare says itself what it has |
+| Newer database | A version that finds an unknown migration refuses to start and changes nothing |
+| Settings | Foreign keys on; WAL mode; `synchronous = FULL`, so a write is on the disk before it counts |
+| Rights | `0600`: only the user of the server can read the file and the two next to it (`-wal`, `-shm`) |
+| A second program | Reading goes on. Writing waits up to 5 s, then `database is locked`; the server stands still meanwhile. Several programs that make the same new file at the same moment: one can be refused at once. Start it again |
+| Disk full | `database or disk is full`. The change is undone, reading goes on, and writing works again when there is room |
+| Daily limits | None |
+| `undefined` as a value | Refused, as on D1. Node 26 itself would store NULL |
+
+**Speed.** A query holds up the whole server, running answers too. Measured on one processor with 1,000,000 rows in
+`request_logs`: looking up a key, below 0.1 ms; the report of one day, 4 ms; the report of 90 days, 0.5 s. So many requests in 90 days
+would be 11,000 a day, more than one PC is likely to answer.
 
 ## Backups
 

@@ -75,7 +75,7 @@ default in BACKLOG §2, and for an ADR marked "Proposed": use it, and name it in
 
 ## Stack (settled — see ADRs)
 
-What the container path adds (Node server, SQLite file, Caddy) is in BACKLOG phase 13 and is not built yet.
+What the container path adds (Node server, SQLite file, Caddy) is in BACKLOG phase 13. Only the SQLite file is built (ADR-024).
 
 | Area | Choice |
 |---|---|
@@ -115,6 +115,9 @@ llm-hub/
 │  │  ├─ test/                 # Runs inside the Workers runtime
 │  │  ├─ contract/             # Tests in Node: OpenAI SDK against the real Worker, database backup
 │  │  └─ wrangler.jsonc
+│  ├─ server/                 # The container path (in progress): only what differs from Cloudflare; the rest comes from worker/
+│  │  ├─ src/db/              # SQLite file: adapter for Drizzle, migrations, opening
+│  │  └─ test/                # shared/ lets the Worker's tests run on SQLite (vitest.shared.config.ts)
 │  ├─ web/                    # React SPA; build output is the Worker's assets directory
 │  └─ connector/              # Node service on the PC; page/ is the local dashboard it serves
 ├─ packages/
